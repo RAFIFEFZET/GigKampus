@@ -1,4 +1,4 @@
-@props(['title', 'open' => false])
+@props(['title', 'open' => false, 'closeLabel' => 'Batal'])
 
 <div x-data @if ($open) x-init="$nextTick(() => $refs.dialog.showModal())" @endif>
     <span x-on:click="$refs.dialog.showModal()">{{ $trigger }}</span>
@@ -7,7 +7,7 @@
             <h2>{{ $title }}</h2>
             {{ $slot }}
             <form method="dialog">
-                <x-ui.button variant="outline" type="submit">Batal</x-ui.button>
+                <x-ui.button variant="outline" type="submit">{{ $closeLabel }}</x-ui.button>
             </form>
         </div>
     </dialog>

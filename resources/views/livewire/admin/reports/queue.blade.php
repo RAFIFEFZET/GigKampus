@@ -1,30 +1,83 @@
-<div class="moderation-stack">
-    <div class="max-w-xs">
-        <x-ui.select name="filter" label="Tampilkan kasus" wire:model.live="filter"
-            :options="['active' => 'Antrean aktif', 'mine' => 'Kasus aktif saya', 'history' => 'Riwayat putusan']"/>
-    </div>
-    <div class="moderation-grid">
-        @forelse ($reports as $report)
-            <x-ui.card class="moderation-panel moderation-stack" wire:key="admin-report-{{ $report->id }}">
-                <div class="moderation-actions">
+<section aria-label="Daftar kasus">
+    <nav class="admin-moderation-tabs" aria-label="Tampilkan kasus">
+        @foreach (['active' => 'Antrean aktif', 'mine' => 'Kasus aktif saya', 'history' => 'Riwayat putusan', 'all' => 'Semua kasus'] as $key => $label)
+            <button type="button" class="admin-moderation-pill" aria-pressed="{{ $filter === $key ? 'true' : 'false' }}"
+                wire:click="$set('filter', '{{ $key }}')">{{ $label }}</button>
+        @endforeach
+    </nav>
+    <x-ui.table-toolbar placeholder="Cari ID kasus, nama, atau isi laporan">
+        <label>Jenis
+            <select wire:model.live="type">
+                <option value="">Semua jenis</option>
+                @foreach (\App\Enums\ReportType::cases() as $option)<option value="{{ $option->value }}">{{ $option->label() }}</option>@endforeach
+            </select>
+        </label>
+        <label>Kategori
+            <select wire:model.live="category">
+                <option value="">Semua kategori</option>
+                @foreach (\App\Enums\ReportCategory::cases() as $option)<option value="{{ $option->value }}">{{ $option->label() }}</option>@endforeach
+            </select>
+        </label>
+        @if (in_array($filter, ['history', 'all'], true))
+            <label>Status
+                <select wire:model.live="status">
+                    <option value="">Semua status</option>
+                    @if($filter === 'all')<option value="pending">Menunggu putusan</option>@endif
+                    <option value="resolved">Diselesaikan</option>
+                    <option value="dismissed">Ditolak</option>
+                </select>
+            </label>
+        @endif
+        @if ($filter !== 'mine')
+            <label>Penangan
+                <select wire:model.live="handler">
+                    <option value="">Semua penangan</option>
+                    <option value="mine">Kasus saya</option>
+                    @if($filter !== 'history')<option value="unassigned">Belum diambil</option>@endif
+                    <option value="assigned">Sudah diambil</option>
+                </select>
+            </label>
+        @endif
+        <label>Dilaporkan sejak <input type="date" wire:model.live="dateFrom" max="{{ $dateTo ?: '9999-12-31' }}"></label>
+        <label>Sampai tanggal <input type="date" wire:model.live="dateTo" min="{{ $dateFrom ?: '0001-01-01' }}"></label>
+    </x-ui.table-toolbar>
+    <x-ui.data-table :rows="$rows">
+        <x-slot:head>
+            <tr>
+                <th scope="col"><x-ui.sort-button field="id">Kasus</x-ui.sort-button></th>
+                <th scope="col"><x-ui.sort-button field="report_type">Jenis</x-ui.sort-button></th>
+                <th scope="col"><x-ui.sort-button field="category">Kategori</x-ui.sort-button></th>
+                <th scope="col">Pelapor</th>
+                <th scope="col"><x-ui.sort-button field="status">Status</x-ui.sort-button></th>
+                <th scope="col">Penangan</th>
+                <th scope="col"><x-ui.sort-button :field="$filter === 'history' ? 'decided_at' : 'created_at'">{{ $filter === 'history' ? 'Diputuskan' : 'Dilaporkan' }}</x-ui.sort-button></th>
+                <th scope="col">Tindakan</th>
+            </tr>
+        </x-slot:head>
+        @forelse ($rows as $report)
+            <tr wire:key="report-{{ $report->id }}">
+                <td>#{{ $report->id }}</td>
+                <td>{{ $report->report_type->label() }}</td>
+                <td>{{ $report->category->label() }}</td>
+                <td>{{ $report->reporter->name }}</td>
+                <td>
                     <x-domain.moderation-badge :status="$report->status"/>
-                    <x-ui.wib-time :date="$report->decided_at ?? $report->created_at" class="text-sm text-campus-muted"/>
-                </div>
-                <div>
-                    <h2 class="text-xl">{{ $report->report_type->label() }} #{{ $report->id }}</h2>
-                    <p class="text-sm text-campus-muted">{{ $report->category->label() }}</p>
-                </div>
-                <div class="moderation-actions">
-                    @if ($report->handled_by_admin_id === null || $admin->hasId($report->handled_by_admin_id))
-                        <x-ui.button variant="secondary" :href="route('admin.reports.show', $report)">Buka kasus #{{ $report->id }}</x-ui.button>
-                    @else
-                        <span class="text-sm text-campus-muted">Ditangani Admin lain</span>
+                    @if ($report->overdue && $report->isHandledBy($admin))
+                        <span class="mt-1 block"><x-ui.badge tone="warning">Klarifikasi lewat 24 jam</x-ui.badge></span>
                     @endif
-                </div>
-            </x-ui.card>
+                </td>
+                <td>{{ $report->handledByAdmin?->name ?? 'Belum diambil' }}</td>
+                <td><x-ui.wib-time :date="$filter === 'history' ? $report->decided_at : $report->created_at"/></td>
+                <td>
+                    @if ($report->handled_by_admin_id === null || $admin->hasId($report->handled_by_admin_id))
+                        <a class="text-campus-link hover:underline" href="{{ route('admin.reports.show', $report) }}">Buka kasus #{{ $report->id }}</a>
+                    @else
+                        <span class="text-campus-muted">Ditangani Admin lain</span>
+                    @endif
+                </td>
+            </tr>
         @empty
-            <x-ui.empty-state title="Tidak ada laporan pada tampilan ini"/>
+            <tr><td colspan="8"><x-ui.empty-state title="Tidak ada laporan pada tampilan ini"/></td></tr>
         @endforelse
-    </div>
-    {{ $reports->links() }}
-</div>
+    </x-ui.data-table>
+</section>

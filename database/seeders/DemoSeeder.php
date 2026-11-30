@@ -62,6 +62,7 @@ class DemoSeeder extends Seeder
             ])->exists()) {
                 $this->installFiles();
                 $this->seedActiveDisputeChat();
+                $this->seedReviewedKtmNotifications($admin);
 
                 return;
             }
@@ -72,6 +73,7 @@ class DemoSeeder extends Seeder
             $this->seedPreOrderChats($posterGig, $pendingOffer);
             $this->installFiles();
             $this->seedActiveDisputeChat();
+            $this->seedReviewedKtmNotifications($this->admin);
             $this->audit(self::SEED_COMPLETED, 'admins', $this->admin, 0, ['status' => 'ready']);
         });
     }
@@ -158,6 +160,10 @@ class DemoSeeder extends Seeder
             $this->audit('ktm.submitted', 'ktm_verification_requests', $ktm, -770, ['status' => KtmVerificationStatus::Processing], user: $user);
             $ocrStatus = $candidate === null ? KtmVerificationStatus::OcrFailed : KtmVerificationStatus::PendingReview;
             $this->audit('ktm.'.$ocrStatus->value, 'ktm_verification_requests', $ktm, -770, ['status' => $ocrStatus]);
+            if ($status === KtmVerificationStatus::PendingReview) {
+                $this->notify('ktm.pending_review', 'KTM menunggu pemeriksaan', "Pengajuan baru dari {$name}.",
+                    -770, admin: $this->admin, url: route('admin.ktm.show', $ktm, false));
+            }
             if ($reviewed) {
                 $this->audit('ktm.'.$status->value, 'ktm_verification_requests', $ktm, -760, ['status' => $status], admin: $this->admin, reason: $reason);
             }
@@ -166,8 +172,33 @@ class DemoSeeder extends Seeder
             }
         }
 
-        $this->notify('ktm.pending_review', 'KTM menunggu pemeriksaan', 'Pengajuan baru dari Mahasiswa Demo Menunggu.', -770, admin: $this->admin);
         $this->notify('ktm.ocr_failed', 'NIM belum terbaca', 'Unggah ulang dengan gambar yang menampilkan NIM secara jelas.', -770, user: $this->students['unverified']);
+    }
+
+    private function seedReviewedKtmNotifications(int $admin): void
+    {
+        // The original pending alert is immutable. Add history only for already-reviewed demo submissions.
+        $paths = array_map(fn ($account) => $this->diskPath("ktm-{$account}.png"), ['buyer', 'seller', 'seller2', 'suspended', 'rejected']);
+        $submissions = DB::table('ktm_verification_requests')->whereIn('file_path', $paths)
+            ->where('reviewed_by_admin_id', $admin)->whereNotNull('reviewed_at')
+            ->orderBy('id')->get(['id', 'name_snapshot', 'ocr_finished_at', 'reviewed_at']);
+        foreach ($submissions as $submission) {
+            $recipient = ['admin_id' => $admin, 'type' => 'ktm.pending_review'];
+            if (DB::table('notifications')->where($recipient)->where('data->verification_id', $submission->id)->exists()) {
+                continue;
+            }
+            DB::table('notifications')->insert([
+                ...$recipient,
+                'title' => 'KTM siap diperiksa',
+                'body' => "Pengajuan verifikasi KTM dari {$submission->name_snapshot}.",
+                'data' => json_encode([
+                    'verification_id' => $submission->id,
+                    'relative_url' => route('admin.ktm.show', $submission->id, false),
+                ], JSON_THROW_ON_ERROR),
+                'created_at' => $submission->ocr_finished_at,
+                'read_at' => $submission->reviewed_at,
+            ]);
+        }
     }
 
     private function seedMarketplace(): array

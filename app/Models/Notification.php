@@ -83,6 +83,7 @@ class Notification extends Model
             $this->user_id !== null && $requestId !== false => route('requests.show', $requestId, false),
             $this->user_id !== null && str_starts_with($this->type, 'ktm.') => route('ktm.index', absolute: false),
             $this->admin_id !== null && $verificationId !== false && str_starts_with($this->type, 'ktm.') => route('admin.ktm.show', $verificationId, false),
+            $this->admin_id !== null && $this->type === 'ktm.pending_review' => route('admin.ktm.index', absolute: false),
             default => null,
         };
     }

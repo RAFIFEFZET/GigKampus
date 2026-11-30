@@ -17,9 +17,7 @@ class AdminCategoryController extends Controller
 {
     public function index(): View
     {
-        return view('pages.admin.categories', [
-            'categories' => Category::query()->orderBy('name')->paginate(15),
-        ]);
+        return view('pages.admin.categories');
     }
 
     public function store(Request $request): RedirectResponse
@@ -39,7 +37,7 @@ class AdminCategoryController extends Controller
         $name = $this->validatedName($request);
         $this->changeName(function () use ($request, $category, $name): void {
             $this->update($request->user(), $category, 'category.renamed', fn (Category $locked) => $locked->name = $name);
-        }, $category->id);
+        });
 
         return to_route('admin.categories.index')->with('status', 'Nama kategori berhasil disimpan.');
     }
@@ -68,7 +66,7 @@ class AdminCategoryController extends Controller
         ])['name'];
     }
 
-    private function changeName(Closure $write, ?int $categoryId = null): void
+    private function changeName(Closure $write): void
     {
         try {
             DB::transaction($write);
@@ -79,7 +77,7 @@ class AdminCategoryController extends Controller
 
             throw ValidationException::withMessages([
                 'name' => 'Nama kategori ini sudah digunakan.',
-            ])->redirectTo(route('admin.categories.index').($categoryId ? '#kategori-'.$categoryId : ''));
+            ]);
         }
     }
 

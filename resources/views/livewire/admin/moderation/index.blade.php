@@ -1,41 +1,71 @@
 <div class="stack">
-    <x-ui.section-header title="Moderasi" subtitle="Tinjau konten dan akun mahasiswa." />
-
-    <x-ui.card class="stack moderation-panel">
-        <nav class="admin-moderation-tabs" aria-label="Jenis moderasi">
-            @foreach (\App\Livewire\Admin\Moderation\Index::SECTIONS as $key => $label)
-                <button type="button" class="admin-moderation-pill" aria-pressed="{{ $section === $key ? 'true' : 'false' }}"
-                    wire:click="$set('section', '{{ $key }}')">
-                    {{ $label }} <span class="admin-moderation-count">{{ $counts[$key] }}</span>
-                </button>
-            @endforeach
-        </nav>
-        <div class="admin-moderation-filters">
-            <div class="admin-moderation-status" wire:key="moderation-status-{{ $section }}" role="group" aria-label="Filter status">
-                @foreach ($statusOptions as $key => $label)
-                    <button type="button" class="admin-moderation-pill" aria-pressed="{{ $activeStatus === $key ? 'true' : 'false' }}"
-                        wire:click="$set('status', '{{ $key }}')">{{ $label }}</button>
-                @endforeach
-            </div>
-            <x-ui.input name="search" type="search" label="Cari konten atau akun" placeholder="Kata kunci atau ID" maxlength="150"
-                wire:model.live.debounce.300ms="search" />
-        </div>
-
-        @if ($saved)
-            <x-ui.alert tone="success">Tindakan moderasi tersimpan.</x-ui.alert>
-        @endif
+    <x-ui.section-header title="Moderasi" subtitle="Tinjau konten dan akun mahasiswa."/>
+    <nav class="admin-moderation-tabs" aria-label="Jenis moderasi">
+        @foreach (\App\Livewire\Admin\Moderation\Index::SECTIONS as $key => $label)
+            <button type="button" class="admin-moderation-pill" aria-pressed="{{ $section === $key ? 'true' : 'false' }}"
+                wire:click="$set('section', '{{ $key }}')">
+                {{ $label }} <span class="admin-moderation-count">{{ $counts[$key] }}</span>
+            </button>
+        @endforeach
+    </nav>
+    <div wire:key="moderation-table-{{ $section }}">
+        <x-ui.table-toolbar placeholder="Cari kata kunci atau ID">
+            <label>Status
+                <select wire:model.live="status">
+                    @foreach ($statusOptions as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach
+                </select>
+            </label>
+            @if (in_array($section, ['gig', 'request'], true))
+                <label>Kategori
+                    <select wire:model.live="category">
+                        <option value="">Semua kategori</option>
+                        @foreach ($categories as $option)<option value="{{ $option->id }}">{{ $option->name }}</option>@endforeach
+                    </select>
+                </label>
+            @elseif ($section === 'review')
+                <label>Rating
+                    <select wire:model.live="rating">
+                        <option value="">Semua rating</option>
+                        @foreach (range(5, 1) as $value)<option value="{{ $value }}">{{ $value }}/5</option>@endforeach
+                    </select>
+                </label>
+            @else
+                <label>Verifikasi KTM
+                    <select wire:model.live="verification">
+                        <option value="">Semua akun</option><option value="verified">Terverifikasi</option><option value="unverified">Belum terverifikasi</option>
+                    </select>
+                </label>
+            @endif
+        </x-ui.table-toolbar>
+        @if ($saved)<x-ui.alert tone="success">Tindakan moderasi tersimpan.</x-ui.alert>@endif
         @if ($targetId === null)
             @error('action')<x-ui.alert tone="warning">{{ $message }}</x-ui.alert>@enderror
         @endif
-
-        <div class="stack">
+        <x-ui.data-table :rows="$items">
+            <x-slot:head>
+                <tr>
+                    <th scope="col"><x-ui.sort-button field="id">ID</x-ui.sort-button></th>
+                    @if ($section === 'review')
+                        <th scope="col">Ulasan</th>
+                        <th scope="col"><x-ui.sort-button field="rating">Rating</x-ui.sort-button></th>
+                    @elseif ($section === 'account')
+                        <th scope="col"><x-ui.sort-button field="name">Mahasiswa</x-ui.sort-button></th>
+                        <th scope="col"><x-ui.sort-button field="is_verified">Verifikasi KTM</x-ui.sort-button></th>
+                    @else
+                        <th scope="col"><x-ui.sort-button field="title">{{ $section === 'gig' ? 'Gig' : 'Permintaan Jasa' }}</x-ui.sort-button></th>
+                        <th scope="col">Kategori</th>
+                    @endif
+                    <th scope="col"><x-ui.sort-button :field="match ($section) { 'account' => 'is_suspended', 'review' => 'is_hidden', default => 'status' }">Status</x-ui.sort-button></th>
+                    <th scope="col"><x-ui.sort-button :field="$section === 'review' ? 'review_date' : 'created_at'">{{ $section === 'account' ? 'Terdaftar' : 'Dibuat' }}</x-ui.sort-button></th>
+                    <th scope="col"><x-ui.sort-button field="reports_count">Laporan terkait</x-ui.sort-button></th>
+                    <th scope="col">Tindakan</th>
+                </tr>
+            </x-slot:head>
             @forelse ($items as $item)
                 @include('livewire.admin.moderation.item', ['latestAction' => $reasons->get($item->id)])
             @empty
-                <x-ui.empty-state title="Tidak ada hasil yang cocok" />
+                <tr><td colspan="7"><x-ui.empty-state title="Tidak ada hasil yang cocok"/></td></tr>
             @endforelse
-        </div>
-
-        <x-ui.pagination :items="$items" />
-    </x-ui.card>
+        </x-ui.data-table>
+    </div>
 </div>

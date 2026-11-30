@@ -1,0 +1,43 @@
+- generic [active] [ref=e1]:
+  - banner [ref=e2]:
+    - generic [ref=e3]:
+      - link "GigKampus" [ref=e4] [cursor=pointer]:
+        - /url: http://127.0.0.1:8000
+      - generic [ref=e5]:
+        - link "Chat" [ref=e6] [cursor=pointer]:
+          - /url: http://127.0.0.1:8000/chat
+        - link "Masuk" [ref=e7] [cursor=pointer]:
+          - /url: http://127.0.0.1:8000/login
+  - main [ref=e8]:
+    - generic [ref=e9]:
+      - complementary [aria-hidden] [ref=e10]:
+        - generic [ref=e11]: GigKampus
+        - paragraph [ref=e12]: Satu akun untuk memesan & menawarkan keahlian.
+        - generic [ref=e13]: Marketplace Mahasiswa IPB
+        - generic [ref=e14]: ✓ Mahasiswa Terverifikasi
+      - generic [ref=e15]:
+        - navigation "Akses akun" [ref=e16]:
+          - link "Masuk" [ref=e17] [cursor=pointer]:
+            - /url: http://127.0.0.1:8000/login
+          - link "Daftar Akun Baru" [ref=e18] [cursor=pointer]:
+            - /url: http://127.0.0.1:8000/register
+        - generic [ref=e19]:
+          - heading "Selamat datang kembali." [level=1] [ref=e20]
+          - paragraph [ref=e21]: Masuk dengan email dan kata sandi akun GigKampus Anda.
+        - generic [ref=e22]:
+          - generic [ref=e23]:
+            - generic [ref=e24]: Alamat Email
+            - textbox "Alamat Email" [ref=e25]:
+              - /placeholder: nama@email.com
+          - generic [ref=e26]:
+            - generic [ref=e27]: Kata Sandi
+            - generic [ref=e28]:
+              - textbox "Kata Sandi" [ref=e29]:
+                - /placeholder: Masukkan kata sandi
+              - button "Tampilkan kata sandi" [ref=e30] [cursor=pointer]
+          - button "Masuk ke GigKampus" [ref=e31] [cursor=pointer]
+        - paragraph [ref=e32]:
+          - text: Belum punya akun?
+          - link "Daftar sekarang" [ref=e33] [cursor=pointer]:
+            - /url: http://127.0.0.1:8000/register
+          - text: .

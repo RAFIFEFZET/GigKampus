@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\KtmVerificationStatus;
 use App\Models\KtmVerificationRequest;
+use App\Services\Admin\KtmReviewQuery;
 use App\Services\KtmVerification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,24 +12,21 @@ use Illuminate\View\View;
 
 class AdminKtmController extends Controller
 {
-    public function index(Request $request): View
+    public function index(): View
     {
-        $filter = $request->query('status', KtmVerificationStatus::PendingReview->value);
-        $status = is_string($filter) ? KtmVerificationStatus::tryFrom($filter) : null;
-
-        return view('pages.admin.ktm.index', [
-            'filter' => $status?->value ?? 'semua',
-            'submissions' => KtmVerificationRequest::query()
-                ->when($status, fn ($query) => $query->where('status', $status))
-                ->latest('submitted_at')->latest('id')->paginate(15)->withQueryString(),
-        ]);
+        return view('pages.admin.ktm.index');
     }
 
-    public function show(KtmVerificationRequest $verification): View
+    public function show(KtmVerificationRequest $verification, KtmReviewQuery $query): View
     {
         Gate::authorize('view', $verification);
 
-        return view('pages.admin.ktm.show', compact('verification'));
+        $verification->load(['user:id,email', 'reviewedByAdmin:id,name']);
+
+        return view('pages.admin.ktm.show', [
+            'verification' => $verification,
+            'history' => $query->history($verification),
+        ]);
     }
 
     public function approve(Request $request, KtmVerificationRequest $verification, KtmVerification $ktm): RedirectResponse

@@ -29,3 +29,8 @@ Route::middleware('auth:admin')->prefix('admin')->name('admin.')->group(function
     Route::patch('/kategori/{category}', [AdminCategoryController::class, 'rename'])->whereNumber('category')->name('categories.rename');
     Route::patch('/kategori/{category}/status', [AdminCategoryController::class, 'changeStatus'])->whereNumber('category')->name('categories.status');
 });
+
+Route::middleware(['auth:admin,web', 'can:inspect-admin-records'])->prefix('admin')->name('admin.')->group(function (): void {
+    Route::view('/pesanan', 'pages.admin.orders.index')->name('orders.index');
+    Route::view('/audit-log', 'pages.admin.audit.index')->name('audit.index');
+});

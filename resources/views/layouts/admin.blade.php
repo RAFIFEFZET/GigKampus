@@ -3,27 +3,43 @@
 <head>
     @include('layouts.partials.head')
 </head>
-<body class="min-h-screen bg-campus-background">
-    @include('layouts.partials.header', ['mobileNav' => false])
-    <div class="admin-shell">
-        <aside class="admin-sidebar">
-            <p class="w-full pb-2 text-lg font-bold">GigKampus Admin</p>
-            <nav aria-label="Navigasi admin" class="flex flex-wrap gap-1 lg:flex-col">
-                @foreach ([
-                    'Ringkasan' => ['admin.index', 'admin.index'],
-                    'Review KTM' => ['admin.ktm.index', 'admin.ktm.*'],
-                    'Kategori' => ['admin.categories.index', 'admin.categories.*'],
-                    'Antrean Laporan' => ['admin.reports.index', 'admin.reports.*'],
-                    'Moderasi' => ['admin.moderation.index', 'admin.moderation.*'],
-                ] as $label => [$route, $pattern])
-                    <a href="{{ route($route) }}" @if (request()->routeIs($pattern)) aria-current="page" @endif>{{ $label }}</a>
-                @endforeach
-            </nav>
+<body class="admin-workspace" x-data="{ drawer: false }" x-on:keydown.escape.window="drawer = false"
+    x-on:resize.window="if (window.matchMedia('(min-width: 64rem)').matches) drawer = false">
+    <a class="admin-skip" href="#admin-content">Lewati navigasi</a>
+    <div class="admin-frame">
+        <div class="admin-scrim" x-cloak x-show="drawer" x-on:click="drawer = false" aria-hidden="true"></div>
+        <aside id="admin-navigation" class="admin-rail" :class="{ 'is-open': drawer }" x-trap.inert.noscroll="drawer"
+            :role="drawer ? 'dialog' : null" :aria-modal="drawer ? 'true' : null" aria-label="Menu admin">
+            <div class="admin-rail-head">
+                <a class="brand" href="{{ route('admin.index') }}">
+                    <img src="{{ asset('design/logo.svg') }}" alt=""> GigKampus <span>Admin</span>
+                </a>
+                <button type="button" class="admin-mobile-button" aria-label="Tutup menu admin" x-on:click="drawer = false">
+                    <x-ui.admin-icon name="close"/>
+                </button>
+            </div>
+            <livewire:admin.sidebar :current-route="request()->route()->getName()"/>
+            <a class="admin-market-link" href="{{ route('home') }}">Buka marketplace <x-ui.admin-icon name="arrow"/></a>
         </aside>
-        <main class="admin-main stack">
-            @include('layouts.partials.messages')
-            @yield('content')
-        </main>
+        <div class="admin-canvas">
+            <header class="admin-topbar">
+                <button type="button" class="admin-mobile-button" aria-label="Buka menu admin" aria-controls="admin-navigation"
+                    x-bind:aria-expanded="drawer.toString()" x-on:click="drawer = true"><x-ui.admin-icon name="menu"/></button>
+                <x-ui.breadcrumbs :title="trim($__env->yieldContent('title', 'Dashboard Admin'))"/>
+                <details class="account-menu admin-account">
+                    <summary aria-label="Menu akun admin"><x-ui.avatar :user="auth('admin')->user()"/>
+                        <span>{{ auth('admin')->user()->name }}</span>
+                    </summary>
+                    <div class="account-menu-panel">
+                        <form action="{{ route('logout') }}" method="post">@csrf<button type="submit">Keluar</button></form>
+                    </div>
+                </details>
+            </header>
+            <main id="admin-content" tabindex="-1" class="admin-content stack">
+                @include('layouts.partials.messages')
+                @yield('content')
+            </main>
+        </div>
     </div>
     @livewireScripts
 </body>
