@@ -9,7 +9,7 @@
     </div>
 
     <x-ui.table-toolbar placeholder="Cari judul atau isi notifikasi">
-        <label>Status baca
+        <label>Status notifikasi
             <select wire:model.live="readStatus">
                 <option value="">Semua status</option>
                 <option value="unread">Belum dibaca</option>
@@ -31,7 +31,7 @@
             <tr>
                 <th scope="col"><x-ui.sort-button field="title">Notifikasi</x-ui.sort-button></th>
                 <th scope="col"><x-ui.sort-button field="type">Jenis</x-ui.sort-button></th>
-                <th scope="col"><x-ui.sort-button field="read_at">Status baca</x-ui.sort-button></th>
+                <th scope="col"><x-ui.sort-button field="read_at">Status notifikasi</x-ui.sort-button></th>
                 <th scope="col"><x-ui.sort-button field="created_at">Diterima</x-ui.sort-button></th>
                 <th scope="col">Tindakan</th>
             </tr>
@@ -65,8 +65,10 @@
                 </td>
             </tr>
         @empty
+            @php($hasCriteria = $this->activeFilterCount || trim($search) !== '')
             <tr><td colspan="5">
-                <x-ui.empty-state :title="$this->activeFilterCount || trim($search) !== '' ? 'Tidak ada notifikasi yang sesuai' : 'Belum ada notifikasi'"/>
+                <x-ui.empty-state :title="$hasCriteria ? 'Tidak ada notifikasi yang sesuai' : 'Belum ada notifikasi'"
+                    :description="$hasCriteria ? 'Ubah kata kunci atau filter untuk mencari notifikasi lain.' : null"/>
             </td></tr>
         @endforelse
     </x-ui.data-table>

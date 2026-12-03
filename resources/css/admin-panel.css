@@ -52,22 +52,8 @@
 .admin-table-footer button:disabled, .admin-reset:disabled { color: #697581; background: #f5f7f8; cursor: default; }
 .admin-workspace :is(button, a, input, select, [tabindex]):focus-visible { outline: 2px solid #0066bd; outline-offset: 2px; }
 .admin-workspace .dialog { border: 1px solid var(--admin-line); border-radius: .85rem; box-shadow: none; }
-.admin-audit-dialog { width: min(52rem, calc(100% - 2rem)); }
-.admin-audit-diff { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
-.admin-audit-diff dt { margin-bottom: .35rem; }
-.admin-audit-diff pre {
-    max-height: 17rem;
-    overflow: auto;
-    padding: .75rem;
-    border: 1px solid var(--admin-line);
-    border-radius: .45rem;
-    background: #f5f7f9;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-}
 @media (max-width: 40rem) {
     .admin-table-toolbar > :is(label, .field) { flex: 1 1 9rem; }
     .admin-table-toolbar > .admin-table-search { flex-basis: 100%; }
     .admin-table-footer p { flex-basis: 100%; }
-    .admin-audit-diff { grid-template-columns: minmax(0, 1fr); }
 }

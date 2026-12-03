@@ -4,7 +4,7 @@
 
 @section('content')
     <div class="flex flex-wrap items-end justify-between gap-4">
-        <x-ui.section-header title="Kategori" subtitle="Kelola kategori yang tersedia untuk Gig dan Permintaan Jasa."/>
+        <x-ui.section-header title="Kategori" subtitle="Atur kategori untuk Gig dan Permintaan Jasa."/>
         <x-ui.modal title="Tambah Kategori" :open="old('category_id') === null && $errors->has('name')">
             <x-slot:trigger><x-ui.button>Tambah Kategori</x-ui.button></x-slot:trigger>
             <form method="POST" action="{{ route('admin.categories.store') }}" class="stack">

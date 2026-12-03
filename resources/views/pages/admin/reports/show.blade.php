@@ -2,25 +2,25 @@
 @section('title', 'Detail Mediasi')
 
 @section('content')
-    <a class="text-campus-link" href="{{ route('admin.reports.index') }}">← Antrean Laporan</a>
+    <a class="text-campus-link" href="{{ route('admin.reports.index') }}">← Laporan &amp; Mediasi</a>
     <x-ui.section-header :title="$report->report_type->label().' #'.$report->id" subtitle="Detail Mediasi"/>
     <x-ui.card class="moderation-panel moderation-stack">
         <div class="moderation-actions">
-            <x-domain.moderation-badge :status="$report->status"/>
+            <x-domain.moderation-badge :status="$report->status" admin/>
             <x-ui.wib-time :date="$report->created_at" class="text-sm text-campus-muted"/>
         </div>
         <h2>{{ $report->category->label() }}</h2>
         @if ($report->order)
             <p>{{ $report->order->reference() }} · {{ $report->order->title_snapshot }}</p>
             <div class="moderation-actions">
-                <span>Tahap sebelum sengketa</span>
-                <x-domain.status-badge :status="$report->order_status_before_dispute"/>
+                <span>Status pesanan sebelum sengketa</span>
+                <x-domain.status-badge :status="$report->order_status_before_dispute" admin/>
             </div>
         @endif
         @if ($canHandle)
-            <p class="text-sm">Pelapor {{ $report->reporter->name }}</p>
+            <p class="text-sm">Dilaporkan oleh {{ $report->reporter->name }}</p>
             @if ($report->gig)<p>Gig · {{ $report->gig->title }}</p>@endif
-            @if ($report->serviceRequest)<p>Permintaan · {{ $report->serviceRequest->title }}</p>@endif
+            @if ($report->serviceRequest)<p>Permintaan Jasa · {{ $report->serviceRequest->title }}</p>@endif
             <p class="moderation-copy">{{ $report->description }}</p>
             @if ($report->review)
                 <article class="space-y-2 border-t border-campus-border pt-3">
@@ -50,8 +50,8 @@
                             <li><a class="text-campus-link underline" href="{{ route('files.show', ['jenis' => 'order_qris_snapshot', 'id' => $report->order_id]) }}">Buka QRIS pesanan</a></li>
                         @endif
                         @foreach ($proofs as $proof)
-                            <li><a class="text-campus-link underline" href="{{ route('files.show', ['jenis' => 'payment_proof', 'id' => $proof->id]) }}">Bukti bayar percobaan {{ $proof->attempt_no }}</a>
-                                <x-domain.status-badge :status="$proof->seller_review_status"/>
+                            <li><a class="text-campus-link underline" href="{{ route('files.show', ['jenis' => 'payment_proof', 'id' => $proof->id]) }}">Bukti pembayaran ke-{{ $proof->attempt_no }}</a>
+                                <x-domain.status-badge :status="$proof->seller_review_status" admin/>
                                 @if ($proof->rejection_reason)<p>{{ $proof->rejection_reason }}</p>@endif
                             </li>
                         @endforeach
@@ -71,17 +71,17 @@
                 <form method="post" class="moderation-stack" action="{{ route('admin.reports.clarify', $report) }}">
                     @csrf
                     <x-ui.select name="recipient_user_id" label="Penerima klarifikasi" required
-                        :options="['' => 'Pilih pihak'] + $parties->pluck('name', 'id')->all()"/>
+                        :options="['' => 'Pilih penerima'] + $parties->pluck('name', 'id')->all()"/>
                     <x-ui.textarea name="question" label="Pertanyaan" minlength="5" maxlength="2000" required
-                        help="Penerima memiliki waktu 24 jam. Admin tetap dapat meninjau jawaban susulan sebelum putusan."/>
-                    <div><x-ui.button type="submit">Kirim Permintaan Klarifikasi</x-ui.button></div>
+                        help="Penerima punya waktu 24 jam untuk menjawab. Anda masih bisa meninjau jawaban yang terlambat sebelum menetapkan putusan."/>
+                    <div><x-ui.button type="submit">Kirim Permintaan</x-ui.button></div>
                 </form>
             </x-ui.card>
         </div>
     @endif
     @if ($messages)
         <x-ui.card id="case-chat" class="moderation-panel moderation-stack">
-            <x-ui.section-header level="2" title="Percakapan Terkait" subtitle="Akses peninjauan untuk kasus ini."/>
+            <x-ui.section-header level="2" title="Percakapan Terkait"/>
             <ul class="space-y-3">
                 @forelse ($messages->getCollection()->reverse() as $message)
                     <li class="border-t border-campus-border pt-3">
@@ -89,7 +89,7 @@
                         <ul><x-domain.chat-message-bubble :$message/></ul>
                     </li>
                 @empty
-                    <li>Belum ada pesan di ruang ini.</li>
+                    <li>Belum ada pesan dalam percakapan ini.</li>
                 @endforelse
             </ul>
             <x-ui.pagination :items="$messages"/>
@@ -99,7 +99,7 @@
         <x-domain.clarification-thread :$clarification show-recipient/>
     @endforeach
     @if ($awaitingClarification)
-        <x-ui.alert tone="info">Putusan tersedia setelah jawaban klarifikasi diterima atau tenggatnya terlewat.</x-ui.alert>
+        <x-ui.alert tone="info">Anda bisa menetapkan putusan setelah jawaban klarifikasi masuk atau tenggatnya lewat.</x-ui.alert>
     @elseif ($canHandle)
         <x-domain.admin-decision-panel :$report :$outcomes :$actions :$proofs :$payment/>
     @endif

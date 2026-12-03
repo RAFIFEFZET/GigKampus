@@ -15,18 +15,18 @@ final class Sidebar extends Component
 
     public const GROUPS = [
         'Ringkasan' => [
-            'admin.index' => ['Ringkasan', 'overview'],
+            'admin.index' => ['Dashboard', 'overview'],
             'admin.inbox.index' => ['Notifikasi', 'inbox', 'inbox'],
         ],
         'Verifikasi & Moderasi' => [
             'admin.ktm.index' => ['Review KTM', 'ktm', 'ktm'],
-            'admin.reports.index' => ['Antrean Laporan', 'reports', 'reports'],
+            'admin.reports.index' => ['Laporan & Mediasi', 'reports', 'reports'],
             'admin.moderation.index' => ['Moderasi', 'moderation'],
             'admin.categories.index' => ['Kategori', 'categories'],
         ],
         'Transaksi & Audit' => [
-            'admin.orders.index' => ['Daftar Pesanan', 'orders'],
-            'admin.audit.index' => ['Log Audit', 'audit'],
+            'admin.orders.index' => ['Order', 'orders'],
+            'admin.audit.index' => ['Activity Log', 'audit'],
         ],
     ];
 

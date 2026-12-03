@@ -28,7 +28,7 @@ class AdminCategoryController extends Controller
             Audit::record($request->user(), 'category.created', $category, after: $category->only('name', 'is_active'));
         });
 
-        return to_route('admin.categories.index')->with('status', 'Kategori berhasil ditambahkan.');
+        return to_route('admin.categories.index')->with('status', 'Kategori ditambahkan.');
     }
 
     public function rename(Request $request, Category $category): RedirectResponse
@@ -39,7 +39,7 @@ class AdminCategoryController extends Controller
             $this->update($request->user(), $category, 'category.renamed', fn (Category $locked) => $locked->name = $name);
         });
 
-        return to_route('admin.categories.index')->with('status', 'Nama kategori berhasil disimpan.');
+        return to_route('admin.categories.index')->with('status', 'Nama kategori diperbarui.');
     }
 
     public function changeStatus(Request $request, Category $category): RedirectResponse
@@ -61,8 +61,8 @@ class AdminCategoryController extends Controller
             'name' => ['required', 'string', 'min:2', 'max:100'],
         ], [
             'name.required' => 'Masukkan nama kategori.',
-            'name.min' => 'Nama kategori harus berisi minimal 2 karakter.',
-            'name.max' => 'Nama kategori harus berisi maksimal 100 karakter.',
+            'name.min' => 'Nama kategori minimal 2 karakter.',
+            'name.max' => 'Nama kategori maksimal 100 karakter.',
         ])['name'];
     }
 
@@ -76,7 +76,7 @@ class AdminCategoryController extends Controller
             }
 
             throw ValidationException::withMessages([
-                'name' => 'Nama kategori ini sudah digunakan.',
+                'name' => 'Nama kategori ini sudah digunakan. Pilih nama lain.',
             ]);
         }
     }

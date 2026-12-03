@@ -5,7 +5,7 @@
 @endphp
 <div class="field">
     <label for="{{ $id }}">Nama kategori</label>
-    <input id="{{ $id }}" class="field-control" name="name" minlength="2" maxlength="100" required
+    <input id="{{ $id }}" class="field-control" name="name" minlength="2" maxlength="100" placeholder="Misalnya Desain Grafis" required
         value="{{ $submitted && is_string(old('name')) ? old('name') : $category?->name }}"
         @if($invalid) aria-invalid="true" aria-describedby="{{ $id }}-error" @endif>
     @if($invalid)

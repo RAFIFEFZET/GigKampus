@@ -1,6 +1,7 @@
 @props(['rows'])
 <div {{ $attributes->class('admin-data-panel') }}>
-    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Data tabel">
+    <span class="admin-table-pending" wire:loading.delay role="status">Memuat&hellip;</span>
+    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Tabel hasil">
         <table class="admin-data-table">
             <thead>{{ $head }}</thead>
             <tbody>{{ $slot }}</tbody>

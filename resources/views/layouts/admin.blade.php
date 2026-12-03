@@ -7,7 +7,7 @@
     x-on:resize.window="if (window.matchMedia('(min-width: 64rem)').matches) drawer = false">
     <a class="admin-skip" href="#admin-content">Lewati navigasi</a>
     <div class="admin-frame">
-        <div class="admin-scrim" x-cloak x-show="drawer" x-on:click="drawer = false" aria-hidden="true"></div>
+        <div class="admin-scrim" x-cloak :class="{ 'is-open': drawer }" x-on:click="drawer = false" aria-hidden="true"></div>
         <aside id="admin-navigation" class="admin-rail" :class="{ 'is-open': drawer }" x-trap.inert.noscroll="drawer"
             :role="drawer ? 'dialog' : null" :aria-modal="drawer ? 'true' : null" aria-label="Menu admin">
             <div class="admin-rail-head">
@@ -25,7 +25,7 @@
             <header class="admin-topbar">
                 <button type="button" class="admin-mobile-button" aria-label="Buka menu admin" aria-controls="admin-navigation"
                     x-bind:aria-expanded="drawer.toString()" x-on:click="drawer = true"><x-ui.admin-icon name="menu"/></button>
-                <x-ui.breadcrumbs :title="trim($__env->yieldContent('title', 'Dashboard Admin'))"/>
+                <x-ui.breadcrumbs :title="trim($__env->yieldContent('title', 'Dashboard'))"/>
                 <details class="account-menu admin-account">
                     <summary aria-label="Menu akun admin"><x-ui.avatar :user="auth('admin')->user()"/>
                         <span>{{ auth('admin')->user()->name }}</span>

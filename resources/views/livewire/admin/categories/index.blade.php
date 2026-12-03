@@ -15,7 +15,7 @@
                 <th scope="col"><x-ui.sort-button field="is_active">Status</x-ui.sort-button></th>
                 <th scope="col"><x-ui.sort-button field="gigs_count">Gig</x-ui.sort-button></th>
                 <th scope="col"><x-ui.sort-button field="service_requests_count">Permintaan Jasa</x-ui.sort-button></th>
-                <th scope="col">Tindakan</th>
+                <th scope="col">Aksi</th>
             </tr>
         </x-slot:head>
         @forelse ($rows as $category)
@@ -31,10 +31,10 @@
                 <td class="tabular-nums">{{ $category->service_requests_count }}</td>
                 <td>
                     <div class="admin-category-actions">
-                        <x-ui.modal :title="'Ubah Nama · '.$category->name" :open="(int) old('category_id') === $category->id && $errors->has('name')">
+                        <x-ui.modal :title="'Edit Kategori · '.$category->name" :open="(int) old('category_id') === $category->id && $errors->has('name')">
                             <x-slot:trigger>
                                 <x-ui.button variant="secondary" class="admin-category-action">
-                                    <x-domain.admin-action-icon name="edit"/> Ubah Nama<span class="sr-only"> {{ $category->name }}</span>
+                                    <x-domain.admin-action-icon name="edit"/> Edit<span class="sr-only"> kategori {{ $category->name }}</span>
                                 </x-ui.button>
                             </x-slot:trigger>
                             <form method="POST" action="{{ route('admin.categories.rename', $category) }}" class="stack">
@@ -52,7 +52,7 @@
                                     {{ $action }}<span class="sr-only"> {{ $category->name }}</span>
                                 </x-ui.button>
                             </x-slot:trigger>
-                            <p>{{ $category->is_active ? 'Mahasiswa tidak dapat memilih kategori ini untuk Gig atau Permintaan Jasa baru.' : 'Mahasiswa dapat memilih kategori ini untuk Gig dan Permintaan Jasa baru.' }}</p>
+                            <p>{{ $category->is_active ? 'Kategori ini akan disembunyikan dari pilihan untuk Gig dan Permintaan Jasa baru.' : 'Kategori ini akan tersedia untuk Gig dan Permintaan Jasa baru.' }}</p>
                             <form method="POST" action="{{ route('admin.categories.status', $category) }}">
                                 @csrf
                                 @method('PATCH')
@@ -64,7 +64,7 @@
                 </td>
             </tr>
         @empty
-            <tr><td colspan="5"><x-ui.empty-state title="Tidak ada kategori yang ditemukan"/></td></tr>
+            <tr><td colspan="5"><x-ui.empty-state title="Tidak ada kategori yang cocok" description="Coba ubah kata kunci atau filter status."/></td></tr>
         @endforelse
     </x-ui.data-table>
 </section>

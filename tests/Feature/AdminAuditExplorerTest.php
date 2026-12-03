@@ -14,13 +14,13 @@ use Tests\PostgresTestCase;
 
 final class AdminAuditExplorerTest extends PostgresTestCase
 {
-    public function test_wib_day_and_metadata_filters_select_only_matching_changes_and_escape_json(): void
+    public function test_activity_log_filters_wib_dates_and_shows_readable_metadata_without_snapshots(): void
     {
         $this->withoutVite();
         $admin = Admin::firstOrFail();
         $fixture = [
             'actor_type' => 'admin', 'actor_admin_id' => $admin->id,
-            'action' => 'category.explorer', 'entity_type' => 'categories', 'entity_id' => Category::firstOrFail()->id,
+            'action' => 'category.renamed', 'entity_type' => 'categories', 'entity_id' => Category::firstOrFail()->id,
             'before_data' => ['name' => 'Seni lama', 'password_hash' => 'secret-before', 'is_active' => true],
             'after_data' => ['name' => '<b>Seni baru</b>', 'private' => ['token' => 'secret-nested'], 'is_active' => true],
         ];
@@ -29,17 +29,23 @@ final class AdminAuditExplorerTest extends PostgresTestCase
             $events[] = AuditLog::forceCreate([...$fixture, 'occurred_at' => $time])->id;
         }
 
-        $this->actingAs($admin, 'admin')->get(route('admin.audit.index', ['action' => 'category.explorer']))->assertOk();
-        Livewire::withQueryParams(['action' => 'category.explorer', 'actorType' => 'admin', 'entityType' => 'categories',
+        $this->actingAs($admin, 'admin')->get(route('admin.audit.index', ['action' => 'category.renamed']))
+            ->assertOk()->assertSee('Activity Log')->assertDontSee('Lihat Diff JSON');
+        Livewire::withQueryParams(['action' => 'category.renamed', 'actorType' => 'admin', 'entityType' => 'categories',
             'dateFrom' => '2026-02-03', 'dateTo' => '2026-02-03'])->test(Index::class)
-            ->assertSee('Lihat Diff JSON')
+            ->assertSee('Edit nama kategori')
+            ->assertDontSee('Lihat Diff JSON')
             ->set('search', mb_strtoupper($admin->name))
             ->assertViewHas('rows', fn ($rows) => $rows->pluck('id')->all() === [$events[2], $events[1]])
-            ->assertSee('Seni lama')->assertSee('Seni baru')->assertDontSeeHtml('<b>Seni baru</b>')
+            ->set('search', 'Edit nama kategori')
+            ->assertViewHas('rows', fn ($rows) => $rows->pluck('id')->all() === [$events[2], $events[1]])
+            ->assertDontSee('Seni lama')->assertDontSee('Seni baru')
             ->assertDontSee('secret-before')->assertDontSee('secret-nested')->assertDontSee('password_hash')->assertDontSee('is_active')
             ->call('sortBy', 'occurred_at')
             ->assertViewHas('rows', fn ($rows) => $rows->pluck('id')->all() === [$events[1], $events[2]])
-            ->set('actorType', 'system')->assertSee('Tidak ada log audit yang cocok.');
+            ->set('actorType', 'system')->assertSee('Belum ada aktivitas yang cocok.');
+
+        self::assertSame('Seni lama', AuditLog::findOrFail($events[1])->before_data['name']);
     }
 
     public function test_foreign_case_reason_cannot_be_read_or_used_as_a_search_term(): void

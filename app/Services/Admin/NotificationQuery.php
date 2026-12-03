@@ -33,7 +33,7 @@ final class NotificationQuery
     {
         return $admin->notifications()->distinct()->orderBy('type')->pluck('type')
             ->mapWithKeys(fn (string $type) => [$type => match ($type) {
-                'ktm.pending_review' => 'Verifikasi KTM',
+                'ktm.pending_review' => 'Pengajuan verifikasi KTM',
                 'report.opened' => 'Laporan baru',
                 'clarification.responded' => 'Jawaban klarifikasi',
                 default => Str::headline(str_replace('.', ' ', $type)),

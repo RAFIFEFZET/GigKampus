@@ -1,0 +1,38 @@
+:root {
+    --motion-feedback: 120ms;
+    --motion-settle: 200ms;
+    --motion-ease: cubic-bezier(.16, 1, .3, 1);
+}
+
+/* Browser-owned navigation preserves normal links, history and form submissions. */
+@view-transition { navigation: auto; }
+
+::view-transition-group(root) {
+    animation-duration: 160ms;
+    animation-timing-function: ease-out;
+}
+
+.btn, .tab, .desktop-nav a, .mobile-nav a, .auth-tabs a, .field-control {
+    transition: color var(--motion-feedback), background-color var(--motion-feedback),
+        border-color var(--motion-feedback), scale var(--motion-feedback) var(--motion-ease);
+}
+
+.field-control:focus-visible { border-color: var(--color-campus-blue); }
+
+@media (hover: hover) {
+    :is(.desktop-nav a, .tab):hover {
+        color: var(--color-campus-link);
+        border-bottom-color: currentColor;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .btn:active:not(:disabled, [aria-disabled="true"]) { scale: .98; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    @view-transition { navigation: none; }
+    ::view-transition-group(root),
+    ::view-transition-old(root),
+    ::view-transition-new(root) { animation-duration: 0s; }
+}

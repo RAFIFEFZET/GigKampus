@@ -1,6 +1,6 @@
 # GigKampus — ERD & Architecture
 
-Status: **21 tabel bisnis, atribut, relasi, lima default akhir, dan arsitektur telah disetujui**, termasuk login terpadu dan Argon2id. Tanggal baseline: 18 November 2026. Dokumen bersifat spesifikasi; migration, kode aplikasi, seeder, dan pengujian runtime belum dibuat pada tahap dokumentasi.
+Dokumen ini mencatat arsitektur aplikasi per 30 November 2026 berdasarkan migrasi PostgreSQL, model Eloquent, rute, dan layanan yang tersedia. Baseline rancangan disetujui pada 18 November 2026. Skema aktual mencakup **21 tabel bisnis, 254 kolom, dan 56 FK**, termasuk tiga FK komposit.
 
 Acuan produk: [PRD.md](PRD.md). Pilihan teknologi/versi: [TECH_STACK.md](TECH_STACK.md). Sumber awal: [Brief v4](docs/GigKampusMasterProjectBriefv4.pdf) dan [Figma Design Final](https://www.figma.com/design/AjhxCDraHEolOB1CCGg6Qp/GigKampus?node-id=229-759). Keputusan discovery yang disetujui merupakan acuan ketika berbeda dari brief.
 
@@ -72,7 +72,7 @@ flowchart TD
     U --> SC["SellerInterface dan HasSellerCapabilities"]
 ```
 
-Komponen layanan yang menjadi tanggung jawab implementasi: UnifiedLogin, Registration/Profile, KtmOcr/Verification, Catalog, OfferAcceptance, Order/Payment, Revision/Delivery, Cancellation/Refund, Chat, Report/Clarification, Moderation, Notification, dan Audit.
+`AuthenticationController` memilih guard login, sedangkan layanan domain mengelola verifikasi KTM, katalog, penawaran, checkout, pembayaran, pengerjaan, pembatalan, chat, mediasi, dan moderasi. `Audit` merekam perubahan bersama aksi bisnis. Panel Admin menggunakan `App\Services\Admin\Dashboard`, `OrderQuery`, dan `AuditQuery` untuk proyeksi ringkasan dan daftar baca-saja.
 
 - BaseAccount memuat perilaku autentikasi bersama; User/Admin menentukan tabel dan provider masing-masing.
 - Pemetaan password_hash dan timestamp nonstandar dikonfigurasi eksplisit.
@@ -185,7 +185,7 @@ Akun mahasiswa yang dapat menjadi Buyer dan Seller; master akun. Pembuat/penguba
 | `bio` | `VARCHAR(500)` | Ya; NULL | — | Teks biasa maksimal 500 karakter; publik, dapat diedit. | `Membantu desain poster kegiatan kampus.` |
 | `is_verified` | `BOOLEAN` | Tidak; false | — | Hanya true setelah persetujuan KTM. | `false` |
 | `is_suspended` | `BOOLEAN` | Tidak; false | — | Independen dari verifikasi; memblokir aktivitas baru, bukan kewajiban pesanan lama. | `false` |
-| `bank_id` | `BIGINT` | Ya; NULL | FK → banks.id | Diisi ketika metode rekening digunakan. | `1` |
+| `bank_id` | `BIGINT` | Ya; NULL | FK → banks.id | Mahasiswa dapat menggunakan 0..1 bank untuk rekening. Satu bank dapat digunakan oleh 0..N mahasiswa. | `1` |
 | `bank_account_number` | `VARCHAR(50)` | Ya; NULL | — | 1–50 digit, mempertahankan nol di depan; spasi/pemisah dibuang; tidak unik. | `001234567890` |
 | `bank_account_holder_name` | `VARCHAR(100)` | Ya; NULL | — | Nama penerima 1–100 karakter; boleh pihak lain; wajib bersama rekening. | `Penerima Demo` |
 | `qris_image_path` | `TEXT` | Ya; NULL | — | Gambar QRIS JPG/JPEG/PNG ≤5 MB, storage privat. | `private/qris/demo01.png` |
@@ -306,14 +306,14 @@ Transaksi dari tepat satu sumber dan snapshot kesepakatan; transaksi utama. Pemb
 | `cancellation_status` | `VARCHAR(16)` | Tidak; none | — | none, pending, approved, rejected, withdrawn, voided. | `none` |
 | `cancellation_requested_by_id` | `BIGINT` | Ya; NULL | FK → users.id | Pengaju harus Buyer atau Seller order. | `1` |
 | `cancellation_reason` | `TEXT` | Ya; NULL | — | Wajib 5–1.000 saat pengajuan. | `Jadwal pelaksanaan tidak dapat disepakati.` |
-| `cancellation_requested_at` | `TIMESTAMPTZ` | Ya; NULL | — | Dasar tenggat respons 24 jam. | `2026-11-18T03:00:00Z` |
+| `cancellation_requested_at` | `TIMESTAMPTZ` | Ya; NULL | — | Dasar indikator ketika respons melewati 24 jam. | `2026-11-18T03:00:00Z` |
 | `cancellation_version` | `INTEGER` | Tidak; 0 | — | ≥0; increment setiap pengajuan baru agar respons lama ditolak. | `0` |
 | `cancellation_response_reason` | `TEXT` | Ya; NULL | — | Wajib 5–1.000 pada rejection; alasan otomatis pada voided. | `Pekerjaan sudah siap dikirim sesuai brief.` |
 | `cancellation_closed_at` | `TIMESTAMPTZ` | Ya; NULL | — | Waktu approved/rejected/withdrawn/voided. | `2026-11-18T03:00:00Z` |
 | `order_date` | `TIMESTAMPTZ` | Tidak; waktu pembuatan | — | Waktu order dibuat. | `2026-11-18T03:00:00Z` |
 | `updated_at` | `TIMESTAMPTZ` | Tidak; waktu pembuatan | — | Perubahan transaksi terakhir. | `2026-11-18T03:00:00Z` |
 
-Sisa revisi dihitung dari jumlah revisions; first delivery dari MIN(order_deliveries.submitted_at). ID tampilan ORD dapat diturunkan dari id/tanggal tanpa kolom bisnis tambahan.
+Sisa kuota dihitung dari jumlah revisi. `Order::firstDelivery()` memilih hasil dengan `revision_id IS NULL`, dan `submitted_at` dari baris itu menentukan keterlambatan hasil pertama. Nomor tampilan memakai tahun WIB dan ID yang dipanjangkan dengan nol di depan hingga minimal tiga digit, misalnya `#ORD-2026-001`.
 
 ### 7.9. `payments`
 
@@ -322,11 +322,11 @@ Satu pembayaran utama per order dan kewajiban refund. Pembuat/pengubah berwenang
 | Kolom | Tipe | NULL? / default | Key / referensi | Validasi dan tujuan | Contoh format |
 |---|---|---|---|---|---|
 | `id` | `BIGSERIAL` | Tidak; sequence | PK; anggota FK komposit ke payment_proofs.payment_id | PK otomatis dan immutable; ikut membatasi bukti terpilih pada payment sendiri. | `1` |
-| `order_id` | `BIGINT` | Tidak; tanpa default | UK; FK → orders.id | Unik; composite FK (order_id,amount) ke orders(id,total_price). | `1` |
+| `order_id` | `BIGINT` | Tidak; tanpa default | UK dan anggota FK komposit ke orders.id | Unik. FK komposit `(order_id, amount)` merujuk `(id, total_price)`. | `1` |
 | `amount` | `NUMERIC(12,0)` | Tidak; tanpa default | Anggota FK komposit ke orders.total_price | Harus persis total_price, 1–100.000.000; tidak ada cicilan/overpay. | `150000` |
 | `payment_method` | `VARCHAR(16)` | Tidak; tanpa default | — | bank_transfer atau qris yang tersedia pada snapshot. | `bank_transfer` |
 | `status` | `VARCHAR(16)` | Tidak; pending | — | pending, verified, rejected; pending juga dapat berarti belum ada bukti. | `pending` |
-| `verified_proof_id` | `BIGINT` | Ya; NULL | FK → payment_proofs.id | Bukti terpilih harus milik pembayaran ini; composite FK (verified_proof_id,id) -> (id,payment_id). | `1` |
+| `verified_proof_id` | `BIGINT` | Ya; NULL | Anggota FK komposit ke payment_proofs.id | Bukti terpilih harus milik pembayaran ini. FK komposit `(verified_proof_id, id)` merujuk `(id, payment_id)`. | `1` |
 | `verified_by_user_id` | `BIGINT` | Ya; NULL | FK → users.id | Jika terisi harus Seller terkait. | `1` |
 | `verified_by_admin_id` | `BIGINT` | Ya; NULL | FK → admins.id | Jika terisi harus Admin penangan kasus. | `1` |
 | `verified_at` | `TIMESTAMPTZ` | Ya; NULL | — | Waktu verified pertama; tidak direset. | `2026-11-18T03:00:00Z` |
@@ -378,8 +378,8 @@ Versi hasil pertama/perbaikan; riwayat transaksi immutable. Pembuat/pengubah ber
 | Kolom | Tipe | NULL? / default | Key / referensi | Validasi dan tujuan | Contoh format |
 |---|---|---|---|---|---|
 | `id` | `BIGSERIAL` | Tidak; sequence | PK | PK otomatis dan immutable. | `1` |
-| `order_id` | `BIGINT` | Tidak; tanpa default | FK → orders.id | Pesanan terkait. | `1` |
-| `revision_id` | `BIGINT` | Ya; NULL | UK; FK → revisions.id | NULL hasil pertama; unique untuk hasil perbaikan. Harus revisi order yang sama. | `1` |
+| `order_id` | `BIGINT` | Tidak; tanpa default | FK → orders.id dan anggota FK komposit ke revisions.order_id | Pesanan terkait, sekaligus pengikat jika hasil berasal dari revisi. | `1` |
+| `revision_id` | `BIGINT` | Ya; NULL | UK dan anggota FK komposit ke revisions.id | NULL untuk hasil pertama. Hasil perbaikan maksimal satu per revisi dan wajib merujuk revisi dari order yang sama. | `1` |
 | `file_path` | `TEXT` | Ya; NULL | — | Storage privat; format hasil kerja yang disepakati ≤20 MB. | `private/demo/berkas.png` |
 | `original_filename` | `VARCHAR(255)` | Ya; NULL | — | Nama tampilan; tidak digunakan untuk path. | `berkas-demo.png` |
 | `mime_type` | `VARCHAR(100)` | Ya; NULL | — | Diperiksa server dari berkas. | `image/png` |
@@ -456,7 +456,7 @@ Inbox kejadian aplikasi; salinan informasi bukan sumber kebenaran transaksi. Pem
 | `body` | `TEXT` | Tidak; tanpa default | — | Teks biasa 1–2.000 karakter. | `Periksa alasan penolakan dan unggah bukti pengganti.` |
 | `order_id` | `BIGINT` | Ya; NULL | FK → orders.id | Konteks order jika relevan. | `1` |
 | `report_id` | `BIGINT` | Ya; NULL | FK → reports.id | Konteks kasus jika relevan. | `1` |
-| `data` | `JSONB` | Tidak; {} | — | Objek payload navigasi/display; bukan foreign key implisit. | `{"event_key":"demo-event","relative_url":"/pesanan/1"}` |
+| `data` | `JSONB` | Tidak; {} | — | Objek payload navigasi. ID di dalam JSON tidak memiliki constraint FK. | `{"relative_url":"/pesanan/1"}` |
 | `created_at` | `TIMESTAMPTZ` | Tidak; waktu pembuatan | — | Waktu kejadian. | `2026-11-18T03:00:00Z` |
 | `read_at` | `TIMESTAMPTZ` | Ya; NULL | — | Status belum dibaca jika NULL. | `2026-11-18T03:00:00Z` |
 
@@ -502,7 +502,7 @@ Satu pertanyaan Admin kepada satu pengguna dengan tenggat tetap. Pembuat/penguba
 | `recipient_user_id` | `BIGINT` | Tidak; tanpa default | FK → users.id | Pihak yang relevan dengan kasus. | `1` |
 | `question` | `TEXT` | Tidak; tanpa default | — | Wajib 5–2.000 karakter. | `Mohon kirim bukti mutasi terkait transfer yang dilaporkan.` |
 | `requested_at` | `TIMESTAMPTZ` | Tidak; waktu pembuatan | — | Saat permintaan dikirim dan notifikasi dibentuk. | `2026-11-18T03:00:00Z` |
-| `due_at` | `TIMESTAMPTZ` | Tidak; tanpa default | — | Tepat requested_at + interval 24 jam. | `2026-11-18T03:00:00Z` |
+| `due_at` | `TIMESTAMPTZ` | Tidak; tanpa default | — | Tepat requested_at + interval 24 jam. | `2026-11-19T03:00:00Z` |
 
 ### 7.19. `report_clarification_responses`
 
@@ -553,8 +553,8 @@ Rekaman perubahan penting dan alasan; log append-only, bukan data transaksi yang
 | `actor_type` | `VARCHAR(8)` | Tidak; tanpa default | — | user, admin, system. | `admin` |
 | `actor_user_id` | `BIGINT` | Ya; NULL | FK → users.id | Wajib actor_type user saja. | `1` |
 | `actor_admin_id` | `BIGINT` | Ya; NULL | FK → admins.id | Wajib actor_type admin saja. | `1` |
-| `action` | `VARCHAR(64)` | Tidak; tanpa default | — | Kode aksi terkontrol dari server. | `payment.admin_verified` |
-| `entity_type` | `VARCHAR(64)` | Tidak; tanpa default | — | Jenis objek dalam snapshot audit; whitelist aplikasi. | `payments` |
+| `action` | `VARCHAR(64)` | Tidak; tanpa default | — | Kode aksi terkontrol dari server. | `order.mediation_decided` |
+| `entity_type` | `VARCHAR(64)` | Tidak; tanpa default | — | Nama tabel model yang direkam oleh `Audit::record()`. | `orders` |
 | `entity_id` | `BIGINT` | Tidak; tanpa default | — | ID objek pada snapshot; referensi logis, bukan FK polimorfik. | `1` |
 | `order_id` | `BIGINT` | Ya; NULL | FK → orders.id | Anchor transaksi jika relevan. | `1` |
 | `report_id` | `BIGINT` | Ya; NULL | FK → reports.id | Anchor keputusan kasus jika relevan. | `1` |
@@ -569,64 +569,66 @@ Primary key setiap tabel adalah id BIGSERIAL. ID tidak dapat diganti; sequence d
 
 Seluruh referensi nyata berikut menggunakan RESTRICT saat DELETE maupun UPDATE. NULL pada FK opsional tidak berarti SET NULL otomatis.
 
-| Kolom anak | Tabel induk | NULL? | Pembatas tambahan |
-|---|---|---|---|
-| `users.bank_id` | `banks.id` | Ya | Lihat constraint/izin kepemilikan |
-| `gigs.seller_id` | `users.id` | Tidak | Lihat constraint/izin kepemilikan |
-| `gigs.category_id` | `categories.id` | Tidak | Lihat constraint/izin kepemilikan |
-| `service_requests.buyer_id` | `users.id` | Tidak | Lihat constraint/izin kepemilikan |
-| `service_requests.category_id` | `categories.id` | Tidak | Lihat constraint/izin kepemilikan |
-| `price_offers.service_request_id` | `service_requests.id` | Tidak | Lihat constraint/izin kepemilikan |
-| `price_offers.seller_id` | `users.id` | Tidak | Lihat constraint/izin kepemilikan |
-| `orders.buyer_id` | `users.id` | Tidak | Lihat constraint/izin kepemilikan |
-| `orders.seller_id` | `users.id` | Tidak | Lihat constraint/izin kepemilikan |
-| `orders.gig_id` | `gigs.id` | Ya | Lihat constraint/izin kepemilikan |
-| `orders.price_offer_id` | `price_offers.id` | Ya | Unik; paling banyak satu anak per referensi |
-| `orders.cancellation_requested_by_id` | `users.id` | Ya | Lihat constraint/izin kepemilikan |
-| `payments.order_id` | `orders.id` | Tidak | Unik; paling banyak satu anak per referensi |
-| `payments.verified_proof_id` | `payment_proofs.id` | Ya | Lihat constraint/izin kepemilikan |
-| `payments.verified_by_user_id` | `users.id` | Ya | Lihat constraint/izin kepemilikan |
-| `payments.verified_by_admin_id` | `admins.id` | Ya | Lihat constraint/izin kepemilikan |
-| `payments.refund_confirmed_by_user_id` | `users.id` | Ya | Lihat constraint/izin kepemilikan |
-| `payments.refund_confirmed_by_admin_id` | `admins.id` | Ya | Lihat constraint/izin kepemilikan |
-| `payment_proofs.payment_id` | `payments.id` | Tidak | Lihat constraint/izin kepemilikan |
-| `payment_proofs.reviewed_by_seller_id` | `users.id` | Ya | Lihat constraint/izin kepemilikan |
-| `revisions.order_id` | `orders.id` | Tidak | Lihat constraint/izin kepemilikan |
-| `order_deliveries.order_id` | `orders.id` | Tidak | Lihat constraint/izin kepemilikan |
-| `order_deliveries.revision_id` | `revisions.id` | Ya | Unik; paling banyak satu anak per referensi |
-| `reviews.order_id` | `orders.id` | Tidak | Unik; paling banyak satu anak per referensi |
-| `reviews.reviewer_id` | `users.id` | Tidak | Lihat constraint/izin kepemilikan |
-| `reviews.seller_id` | `users.id` | Tidak | Lihat constraint/izin kepemilikan |
-| `reviews.hidden_by_admin_id` | `admins.id` | Ya | Lihat constraint/izin kepemilikan |
-| `chat_rooms.buyer_id` | `users.id` | Tidak | Lihat constraint/izin kepemilikan |
-| `chat_rooms.seller_id` | `users.id` | Tidak | Lihat constraint/izin kepemilikan |
-| `chat_rooms.gig_id` | `gigs.id` | Ya | Lihat constraint/izin kepemilikan |
-| `chat_rooms.price_offer_id` | `price_offers.id` | Ya | Lihat constraint/izin kepemilikan |
-| `chat_rooms.order_id` | `orders.id` | Ya | Unik; paling banyak satu anak per referensi |
-| `chat_messages.chat_room_id` | `chat_rooms.id` | Tidak | Lihat constraint/izin kepemilikan |
-| `chat_messages.sender_id` | `users.id` | Tidak | Lihat constraint/izin kepemilikan |
-| `notifications.user_id` | `users.id` | Ya | Lihat constraint/izin kepemilikan |
-| `notifications.admin_id` | `admins.id` | Ya | Lihat constraint/izin kepemilikan |
-| `notifications.order_id` | `orders.id` | Ya | Lihat constraint/izin kepemilikan |
-| `notifications.report_id` | `reports.id` | Ya | Lihat constraint/izin kepemilikan |
-| `reports.reporter_id` | `users.id` | Tidak | Lihat constraint/izin kepemilikan |
-| `reports.gig_id` | `gigs.id` | Ya | Lihat constraint/izin kepemilikan |
-| `reports.service_request_id` | `service_requests.id` | Ya | Lihat constraint/izin kepemilikan |
-| `reports.review_id` | `reviews.id` | Ya | Lihat constraint/izin kepemilikan |
-| `reports.chat_room_id` | `chat_rooms.id` | Ya | Lihat constraint/izin kepemilikan |
-| `reports.order_id` | `orders.id` | Ya | Lihat constraint/izin kepemilikan |
-| `reports.handled_by_admin_id` | `admins.id` | Ya | Lihat constraint/izin kepemilikan |
-| `report_clarifications.report_id` | `reports.id` | Tidak | Lihat constraint/izin kepemilikan |
-| `report_clarifications.requested_by_admin_id` | `admins.id` | Tidak | Lihat constraint/izin kepemilikan |
-| `report_clarifications.recipient_user_id` | `users.id` | Tidak | Lihat constraint/izin kepemilikan |
-| `report_clarification_responses.clarification_id` | `report_clarifications.id` | Tidak | Lihat constraint/izin kepemilikan |
-| `report_clarification_responses.respondent_id` | `users.id` | Tidak | Lihat constraint/izin kepemilikan |
-| `ktm_verification_requests.user_id` | `users.id` | Tidak | Lihat constraint/izin kepemilikan |
-| `ktm_verification_requests.reviewed_by_admin_id` | `admins.id` | Ya | Lihat constraint/izin kepemilikan |
-| `audit_logs.actor_user_id` | `users.id` | Ya | Lihat constraint/izin kepemilikan |
-| `audit_logs.actor_admin_id` | `admins.id` | Ya | Lihat constraint/izin kepemilikan |
-| `audit_logs.order_id` | `orders.id` | Ya | Lihat constraint/izin kepemilikan |
-| `audit_logs.report_id` | `reports.id` | Ya | Lihat constraint/izin kepemilikan |
+Kolom **Induk per anak** menunjukkan jumlah baris induk yang bisa dirujuk oleh satu baris anak. **Anak per induk** menunjukkan jumlah baris anak yang dapat merujuk satu baris induk. Kardinalitas berlaku untuk setiap peran FK secara terpisah. `0..N` mencakup histori lintas status.
+
+| Kolom FK anak | Kolom induk representatif | Induk per anak | Anak per induk | Pembatas tambahan |
+|---|---|---:|---:|---|
+| `users.bank_id` | `banks.id` | 0..1 | 0..N | Bank pilihan untuk rekening mahasiswa. |
+| `gigs.seller_id` | `users.id` | 1 | 0..N | — |
+| `gigs.category_id` | `categories.id` | 1 | 0..N | — |
+| `service_requests.buyer_id` | `users.id` | 1 | 0..N | — |
+| `service_requests.category_id` | `categories.id` | 1 | 0..N | — |
+| `price_offers.service_request_id` | `service_requests.id` | 1 | 0..N | — |
+| `price_offers.seller_id` | `users.id` | 1 | 0..N | — |
+| `orders.buyer_id` | `users.id` | 1 | 0..N | — |
+| `orders.seller_id` | `users.id` | 1 | 0..N | — |
+| `orders.gig_id` | `gigs.id` | 0..1 | 0..N | Sumber pesanan langsung. |
+| `orders.price_offer_id` | `price_offers.id` | 0..1 | 0..1 | Sumber pesanan custom. FK anak unik. |
+| `orders.cancellation_requested_by_id` | `users.id` | 0..1 | 0..N | — |
+| `payments.order_id` | `orders.id` | 1 | 0..1 | FK komposit dengan amount. order_id unik. Checkout membuat satu pembayaran. |
+| `payments.verified_proof_id` | `payment_proofs.id` | 0..1 | 0..1 | FK komposit dengan id. Bukti hanya dapat dipilih pembayaran pemiliknya. |
+| `payments.verified_by_user_id` | `users.id` | 0..1 | 0..N | — |
+| `payments.verified_by_admin_id` | `admins.id` | 0..1 | 0..N | — |
+| `payments.refund_confirmed_by_user_id` | `users.id` | 0..1 | 0..N | — |
+| `payments.refund_confirmed_by_admin_id` | `admins.id` | 0..1 | 0..N | — |
+| `payment_proofs.payment_id` | `payments.id` | 1 | 0..N | Kepemilikan bukti. Maksimal satu percobaan pending per pembayaran. |
+| `payment_proofs.reviewed_by_seller_id` | `users.id` | 0..1 | 0..N | — |
+| `revisions.order_id` | `orders.id` | 1 | 0..N | Maksimal satu revisi aktif per order. |
+| `order_deliveries.order_id` | `orders.id` | 1 | 0..N | Maksimal satu hasil pertama per order. |
+| `order_deliveries.revision_id` | `revisions.id` | 0..1 | 0..1 | FK komposit dengan order_id. revision_id unik. |
+| `reviews.order_id` | `orders.id` | 1 | 0..1 | FK anak unik. Review dibuat setelah completed. |
+| `reviews.reviewer_id` | `users.id` | 1 | 0..N | — |
+| `reviews.seller_id` | `users.id` | 1 | 0..N | — |
+| `reviews.hidden_by_admin_id` | `admins.id` | 0..1 | 0..N | — |
+| `chat_rooms.buyer_id` | `users.id` | 1 | 0..N | — |
+| `chat_rooms.seller_id` | `users.id` | 1 | 0..N | — |
+| `chat_rooms.gig_id` | `gigs.id` | 0..1 | 0..N | — |
+| `chat_rooms.price_offer_id` | `price_offers.id` | 0..1 | 0..N | — |
+| `chat_rooms.order_id` | `orders.id` | 0..1 | 0..1 | FK anak opsional dan unik. Checkout membuat atau menautkan satu room. |
+| `chat_messages.chat_room_id` | `chat_rooms.id` | 1 | 0..N | — |
+| `chat_messages.sender_id` | `users.id` | 1 | 0..N | — |
+| `notifications.user_id` | `users.id` | 0..1 | 0..N | — |
+| `notifications.admin_id` | `admins.id` | 0..1 | 0..N | — |
+| `notifications.order_id` | `orders.id` | 0..1 | 0..N | — |
+| `notifications.report_id` | `reports.id` | 0..1 | 0..N | — |
+| `reports.reporter_id` | `users.id` | 1 | 0..N | — |
+| `reports.gig_id` | `gigs.id` | 0..1 | 0..N | — |
+| `reports.service_request_id` | `service_requests.id` | 0..1 | 0..N | — |
+| `reports.review_id` | `reviews.id` | 0..1 | 0..N | — |
+| `reports.chat_room_id` | `chat_rooms.id` | 0..1 | 0..N | — |
+| `reports.order_id` | `orders.id` | 0..1 | 0..N | Maksimal satu komplain pending per order. |
+| `reports.handled_by_admin_id` | `admins.id` | 0..1 | 0..N | — |
+| `report_clarifications.report_id` | `reports.id` | 1 | 0..N | — |
+| `report_clarifications.requested_by_admin_id` | `admins.id` | 1 | 0..N | — |
+| `report_clarifications.recipient_user_id` | `users.id` | 1 | 0..N | — |
+| `report_clarification_responses.clarification_id` | `report_clarifications.id` | 1 | 0..N | — |
+| `report_clarification_responses.respondent_id` | `users.id` | 1 | 0..N | — |
+| `ktm_verification_requests.user_id` | `users.id` | 1 | 0..N | Maksimal satu pengajuan belum selesai dan satu pengajuan approved per mahasiswa. |
+| `ktm_verification_requests.reviewed_by_admin_id` | `admins.id` | 0..1 | 0..N | — |
+| `audit_logs.actor_user_id` | `users.id` | 0..1 | 0..N | — |
+| `audit_logs.actor_admin_id` | `admins.id` | 0..1 | 0..N | — |
+| `audit_logs.order_id` | `orders.id` | 0..1 | 0..N | — |
+| `audit_logs.report_id` | `reports.id` | 0..1 | 0..N | — |
 
 Foreign key komposit yang memperkuat integritas:
 
@@ -636,7 +638,7 @@ Foreign key komposit yang memperkuat integritas:
 | payments(verified_proof_id, id) | payment_proofs(id, payment_id) | Bukti verifikasi milik payment yang sama |
 | order_deliveries(revision_id, order_id) | revisions(id, order_id) | Hasil revisi tidak dapat dipasang pada order lain |
 
-Tabel daftar FK di atas menunjukkan anggota relasinya; implementasi tidak perlu menduplikasi standalone FK ketika composite FK sudah menegakkan referensi yang sama.
+Ketiga FK komposit dihitung masing-masing sebagai satu relasi. Migrasi mendefinisikan ketiganya tanpa FK tunggal tambahan pada `payments.order_id`, `payments.verified_proof_id`, atau `order_deliveries.revision_id`. `order_deliveries.order_id` juga mempunyai FK tersendiri ke `orders.id`.
 
 Urutan migrasi:
 1. Buat akun dan referensi, kemudian Gig/permintaan/offer/order.
@@ -650,12 +652,21 @@ Email global tidak menggunakan CHECK lintas tabel. Trigger pada users/admins men
 
 ## 9. Entity Relationship Diagram
 
-Diagram lengkap memuat seluruh 21 entitas, 254 atribut, dan 56 relasi referensial. Marker UK menandai kolom unik tunggal; unique komposit/bersyarat dijelaskan pada bagian constraint. Label edge memakai kolom representatif; seluruh anggota FK komposit dijelaskan pada §8 dan ditandai FK pada atribut terkait. Referensi logis audit/payload JSON tidak digambar sebagai foreign key.
+ERD menggunakan nama PK eksplisit `<entity>_id` dalam bentuk tunggal, seperti `user_id` dan `order_id`, agar pasangan PK–FK mudah dibaca. Setiap alias PK dipetakan ke kolom fisik `id` pada tabel Laravel/PostgreSQL di §7. Nama atribut FK mengikuti migrasi. Pada FK komposit pemilihan bukti, `payment_id (PK, FK)` adalah alias untuk `payments.id` yang sekaligus menjadi anggota FK.
+
+Diagram Mermaid di bawah memuat 21 entitas, 254 atribut, dan 56 relasi referensial. Marker `UK` menandai kolom unik tunggal. Label konektornya memakai kolom FK representatif, dengan rincian FK komposit pada §8. Ujung konektor menunjukkan kardinalitas skema PostgreSQL. Rujukan logis `audit_logs.entity_id` dan ID dalam payload JSON berada di luar relasi FK.
+
+| Diagram diagrams.net | Ekspor PNG berlatar putih |
+|---|---|
+| [Compact](docs/GigKampus_ERD_Compact.drawio) | [Compact PNG](docs/GigKampus_ERD_Compact.png) |
+| [Full](docs/GigKampus_ERD_Full_NonFK.drawio) | [Full PNG](docs/GigKampus_ERD_Full_NonFK.png) |
+
+Kedua diagram diagrams.net memuat 21 PK, 58 atribut anggota FK, dan 56 relasi dalam empat zona domain dari kiri ke kanan. Full menampilkan semua atribut dan Compact menyingkat beberapa atribut non-kunci. Baca label kata kerja dari tabel pemilik FK ke tabel rujukan, seperti `users` **uses** `banks`. Celah di persilangan menandakan dua jalur yang terpisah. Kamus fisik dan kardinalitas setiap FK tersedia di §7 dan §8.
 
 ```mermaid
 erDiagram
     admins {
-        BIGSERIAL id PK
+        BIGSERIAL admin_id PK
         VARCHAR name
         VARCHAR email UK
         VARCHAR password_hash
@@ -663,7 +674,7 @@ erDiagram
         TIMESTAMPTZ updated_at
     }
     users {
-        BIGSERIAL id PK
+        BIGSERIAL user_id PK
         VARCHAR name
         VARCHAR email UK
         VARCHAR password_hash
@@ -682,16 +693,16 @@ erDiagram
         TIMESTAMPTZ updated_at
     }
     categories {
-        BIGSERIAL id PK
+        BIGSERIAL category_id PK
         VARCHAR name
         BOOLEAN is_active
     }
     banks {
-        BIGSERIAL id PK
+        BIGSERIAL bank_id PK
         VARCHAR name
     }
     gigs {
-        BIGSERIAL id PK
+        BIGSERIAL gig_id PK
         BIGINT seller_id FK
         BIGINT category_id FK
         VARCHAR title
@@ -706,7 +717,7 @@ erDiagram
         TIMESTAMPTZ updated_at
     }
     service_requests {
-        BIGSERIAL id PK
+        BIGSERIAL service_request_id PK
         BIGINT buyer_id FK
         BIGINT category_id FK
         VARCHAR title
@@ -721,7 +732,7 @@ erDiagram
         TIMESTAMPTZ updated_at
     }
     price_offers {
-        BIGSERIAL id PK
+        BIGSERIAL price_offer_id PK
         BIGINT service_request_id FK
         BIGINT seller_id FK
         NUMERIC offered_price
@@ -734,7 +745,7 @@ erDiagram
         TIMESTAMPTZ updated_at
     }
     orders {
-        BIGSERIAL id PK
+        BIGSERIAL order_id PK
         UUID creation_key UK
         BIGINT buyer_id FK
         BIGINT seller_id FK
@@ -768,7 +779,7 @@ erDiagram
         TIMESTAMPTZ updated_at
     }
     payments {
-        BIGSERIAL id PK, FK
+        BIGSERIAL payment_id PK, FK
         BIGINT order_id FK, UK
         NUMERIC amount FK
         VARCHAR payment_method
@@ -786,7 +797,7 @@ erDiagram
         TIMESTAMPTZ updated_at
     }
     payment_proofs {
-        BIGSERIAL id PK
+        BIGSERIAL payment_proof_id PK
         BIGINT payment_id FK
         INTEGER attempt_no
         TEXT file_path
@@ -800,7 +811,7 @@ erDiagram
         TIMESTAMPTZ reviewed_at
     }
     revisions {
-        BIGSERIAL id PK
+        BIGSERIAL revision_id PK
         BIGINT order_id FK
         SMALLINT revision_no
         TEXT revision_note
@@ -809,7 +820,7 @@ erDiagram
         TIMESTAMPTZ completed_at
     }
     order_deliveries {
-        BIGSERIAL id PK
+        BIGSERIAL order_deliverie_id PK
         BIGINT order_id FK
         BIGINT revision_id FK, UK
         TEXT file_path
@@ -821,7 +832,7 @@ erDiagram
         TIMESTAMPTZ submitted_at
     }
     reviews {
-        BIGSERIAL id PK
+        BIGSERIAL review_id PK
         BIGINT order_id FK, UK
         BIGINT reviewer_id FK
         BIGINT seller_id FK
@@ -834,7 +845,7 @@ erDiagram
         TIMESTAMPTZ review_date
     }
     chat_rooms {
-        BIGSERIAL id PK
+        BIGSERIAL chat_room_id PK
         BIGINT buyer_id FK
         BIGINT seller_id FK
         BIGINT gig_id FK
@@ -845,7 +856,7 @@ erDiagram
         TIMESTAMPTZ archived_at
     }
     chat_messages {
-        BIGSERIAL id PK
+        BIGSERIAL chat_message_id PK
         BIGINT chat_room_id FK
         BIGINT sender_id FK
         UUID client_message_key
@@ -860,7 +871,7 @@ erDiagram
         TIMESTAMPTZ read_at
     }
     notifications {
-        BIGSERIAL id PK
+        BIGSERIAL notification_id PK
         BIGINT user_id FK
         BIGINT admin_id FK
         VARCHAR type
@@ -873,7 +884,7 @@ erDiagram
         TIMESTAMPTZ read_at
     }
     reports {
-        BIGSERIAL id PK
+        BIGSERIAL report_id PK
         BIGINT reporter_id FK
         VARCHAR report_type
         BIGINT gig_id FK
@@ -898,7 +909,7 @@ erDiagram
         TIMESTAMPTZ decided_at
     }
     report_clarifications {
-        BIGSERIAL id PK
+        BIGSERIAL report_clarification_id PK
         BIGINT report_id FK
         BIGINT requested_by_admin_id FK
         BIGINT recipient_user_id FK
@@ -907,7 +918,7 @@ erDiagram
         TIMESTAMPTZ due_at
     }
     report_clarification_responses {
-        BIGSERIAL id PK
+        BIGSERIAL report_clarification_response_id PK
         BIGINT clarification_id FK
         BIGINT respondent_id FK
         TEXT response_text
@@ -919,7 +930,7 @@ erDiagram
         TIMESTAMPTZ submitted_at
     }
     ktm_verification_requests {
-        BIGSERIAL id PK
+        BIGSERIAL ktm_verification_request_id PK
         BIGINT user_id FK
         VARCHAR name_snapshot
         TEXT file_path
@@ -936,7 +947,7 @@ erDiagram
         TIMESTAMPTZ reviewed_at
     }
     audit_logs {
-        BIGSERIAL id PK
+        BIGSERIAL audit_log_id PK
         VARCHAR actor_type
         BIGINT actor_user_id FK
         BIGINT actor_admin_id FK
@@ -962,7 +973,7 @@ erDiagram
     gigs |o--o{ orders : "gig_id"
     price_offers |o--o| orders : "price_offer_id"
     users |o--o{ orders : "cancellation_requested_by_id"
-    orders ||--|| payments : "order_id"
+    orders ||--o| payments : "order_id"
     payment_proofs |o--o| payments : "verified_proof_id"
     users |o--o{ payments : "verified_by_user_id"
     admins |o--o{ payments : "verified_by_admin_id"
@@ -981,7 +992,7 @@ erDiagram
     users ||--o{ chat_rooms : "seller_id"
     gigs |o--o{ chat_rooms : "gig_id"
     price_offers |o--o{ chat_rooms : "price_offer_id"
-    orders |o--|| chat_rooms : "order_id"
+    orders |o--o| chat_rooms : "order_id"
     chat_rooms ||--o{ chat_messages : "chat_room_id"
     users ||--o{ chat_messages : "sender_id"
     users |o--o{ notifications : "user_id"
@@ -1014,17 +1025,17 @@ erDiagram
 |---|---|
 | User → Gig/Request/Offer | User boleh belum memiliki anak; setiap anak wajib satu pemilik |
 | Category → Gig/Request | Kategori boleh belum digunakan; setiap layanan/permintaan wajib satu kategori, bukan M:N |
-| Bank → User | Bank boleh belum dipilih; User boleh tidak memilih bank jika menggunakan QRIS |
+| Bank → User | `users.bank_id` dapat NULL dan tidak unik. Setiap mahasiswa menggunakan 0..1 bank. Setiap bank dapat digunakan oleh 0..N mahasiswa. |
 | Request → Offer | Request boleh tanpa offer; offer wajib satu request; maksimal satu accepted |
 | Gig → Order | Gig boleh belum dipesan; direct order wajib satu Gig; custom tidak memakai Gig |
 | Offer → Order | Offer boleh tidak menghasilkan order; accepted hanya maksimal satu order; request tidak dibuka kembali |
-| Order → Payment | Tepat satu payment dibentuk bersama order; payment tidak dapat berdiri tanpa order |
-| Payment → Proof | Payment boleh tanpa bukti; setiap proof wajib satu payment; verified_proof memilih satu dari anaknya |
+| Order → Payment | Di skema, setiap order punya 0..1 payment karena `payments.order_id` wajib dan unik. Setiap payment merujuk tepat satu order. Checkout membuat tepat satu payment dalam transaksi pembentukan order. |
+| Payment → Proof | Pembayaran punya 0..N bukti dan setiap bukti wajib merujuk tepat satu pembayaran melalui `payment_proofs.payment_id`. Melalui FK komposit terpisah `payments.verified_proof_id, payments.id`, pembayaran dapat memilih 0..1 bukti dan setiap bukti dapat dipilih oleh 0..1 pembayaran, yaitu pemilik bukti itu sendiri. |
 | Order → Revision/Delivery | Order awal boleh tanpa keduanya; masing-masing wajib parent order |
 | Revision → Delivery | Revisi boleh belum selesai; maksimal satu pengiriman penyelesaian; hasil pertama tidak memiliki revision |
 | Order → Review | Order boleh belum berulasan; maksimal satu review, wajib completed saat dibuat |
 | User → Room | Setiap room tepat dua User yang berbeda, dengan posisi Buyer/Seller dalam konteks |
-| Order → Room | Setiap order memiliki satu room yang ditautkan/dibuat atomik; prechat belum memiliki order |
+| Order → Room | Di skema, setiap order memiliki 0..1 room dan setiap room merujuk 0..1 order. `chat_rooms.order_id` dapat NULL saat pra-pesan dan unik saat terisi. Checkout membuat atau menautkan tepat satu room dalam transaksi pembentukan order. |
 | Room → Message | Room boleh kosong; message wajib satu room dan sender peserta |
 | Report → Target | Tepat satu target; setiap target dapat memiliki banyak riwayat report sesuai batas aktif |
 | Admin → Report | Admin boleh belum menangani kasus; report belum diklaim boleh tanpa Admin; setelah diambil satu penangan |
@@ -1033,11 +1044,11 @@ erDiagram
 | User/Admin → Notification | Penerima tepat salah satu jenis akun; satu akun dapat banyak notification |
 | Actor → Audit | User/Admin dapat banyak audit; aksi system tidak memerlukan actor manusia |
 
-Tidak ada data anak yang dapat merujuk induk yang tidak ada. Kewajiban “Order langsung mempunyai payment dan room” dijaga oleh transaksi pembentukan; FK arah anak saja tidak menjamin jumlah minimum tersebut tanpa service.
+`UNIQUE` komposit dan indeks unik parsial membatasi kombinasi atau subset baris. Misalnya, setiap permintaan dapat memiliki banyak penawaran secara keseluruhan dan maksimal satu penawaran `accepted`. Setiap order dapat memiliki banyak laporan historis dan maksimal satu komplain `pending`. Batas serupa untuk bukti, revisi, masing-masing ruang chat pra-pesan, dan pengajuan KTM ada di §11.
 
 ## 11. Database Constraints
 
-Semua nama, pilihan status, panjang, rentang, dan kebutuhan NULL pada dictionary menjadi constraint/validasi yang harus dipetakan saat migration. Nilai lintas baris dan hak aktor diperiksa Service dengan transaksi/row lock; immutable fields juga memperoleh pembatasan update/delete pada database.
+Migrasi menetapkan tipe, NULL, default, CHECK, indeks unik, dan FK. Layanan melengkapi aturan tersebut dengan pemeriksaan aktor, kepemilikan, dan transisi di dalam transaksi. PostgreSQL melindungi baris historis dengan trigger atas perubahan ID, penghapusan baris, dan pembaruan kolom tertentu.
 
 ### 11.0. Brief checkout kondisional
 
@@ -1066,7 +1077,7 @@ CHECK berbasis jam berjalan seperti deadline >= now() tidak dipakai untuk menila
 - Email unik secara case-insensitive setelah normalisasi, juga lintas users melalui trigger dan kunci transaksi.
 - Tidak ada registrasi publik atau CRUD Admin pada demo.
 
-Indeks/unique yang direncanakan: `PK(id)`; `UNIQUE(email)`.
+Indeks dan constraint unik: `PK(id)`; `UNIQUE(email)`.
 
 ### 11.2. `users`
 
@@ -1077,7 +1088,7 @@ Indeks/unique yang direncanakan: `PK(id)`; `UNIQUE(email)`.
 - Nama dikunci saat pengajuan KTM belum selesai dan setelah verified; email immutable; nomor/bio/avatar tetap dapat diperbarui.
 - Tidak ada hard delete akun atau kolom deleted_at pada demo.
 
-Indeks/unique yang direncanakan: `PK(id)`; `UNIQUE(email)`; `UNIQUE(nim)`; `INDEX(bank_id)`.
+Indeks dan constraint unik: `PK(id)`; `UNIQUE(email)`; `UNIQUE(nim)`; `INDEX(bank_id)`.
 
 ### 11.3. `categories`
 
@@ -1085,13 +1096,13 @@ Indeks/unique yang direncanakan: `PK(id)`; `UNIQUE(email)`; `UNIQUE(nim)`; `INDE
 - Hanya tambah, ubah nama, aktifkan/nonaktifkan; tidak ada hapus permanen.
 - Tidak menambah created_at/updated_at tanpa kebutuhan; perubahan penting masuk audit.
 
-Indeks/unique yang direncanakan: `PK(id)`; `UNIQUE INDEX(lower(name))`.
+Indeks dan constraint unik: `PK(id)`; `UNIQUE INDEX(lower(name))`.
 
 ### 11.4. `banks`
 
 - Daftar nama bank diisi seeder; tidak ada CRUD Admin, kode transfer, status aktif, atau timestamp yang tidak diperlukan.
 
-Indeks/unique yang direncanakan: `PK(id)`; `UNIQUE INDEX(lower(name))`.
+Indeks dan constraint unik: `PK(id)`; `UNIQUE INDEX(lower(name))`.
 
 ### 11.5. `gigs`
 
@@ -1101,7 +1112,7 @@ Indeks/unique yang direncanakan: `PK(id)`; `UNIQUE INDEX(lower(name))`.
 - Suspend akun menyembunyikan Gig tanpa menimpa status Gig; histori tetap tersedia kepada pihak berwenang.
 - Snapshot pesanan tidak berubah oleh edit Gig.
 
-Indeks/unique yang direncanakan: `PK(id)`; `INDEX(seller_id)`; `INDEX(category_id)`; `INDEX(created_at)`.
+Indeks dan constraint unik: `PK(id)`; `INDEX(seller_id)`; `INDEX(category_id)`; `INDEX(created_at)`.
 
 ### 11.6. `service_requests`
 
@@ -1112,7 +1123,7 @@ Indeks/unique yang direncanakan: `PK(id)`; `INDEX(seller_id)`; `INDEX(category_i
 - Manual close menolak semua pending offer; pelanggaran ordered disembunyikan tanpa mengubah riwayat.
 - Suspend pemilik memblokir penawaran/penerimaan dan menyembunyikan papan; status asli dipertahankan.
 
-Indeks/unique yang direncanakan: `PK(id)`; `INDEX(buyer_id)`; `INDEX(category_id)`; `INDEX(deadline_date)`; `INDEX(created_at)`.
+Indeks dan constraint unik: `PK(id)`; `INDEX(buyer_id)`; `INDEX(category_id)`; `INDEX(deadline_date)`; `INDEX(created_at)`.
 
 ### 11.7. `price_offers`
 
@@ -1122,7 +1133,7 @@ Indeks/unique yang direncanakan: `PK(id)`; `INDEX(buyer_id)`; `INDEX(category_id
 - Penerimaan mengecek versi, kelayakan kedua pihak dan deadline, lalu membentuk order dan menolak offer pending lain secara atomik.
 - Isi offer hanya Buyer pemilik, Seller pengirim, dan Admin yang berwenang.
 
-Indeks/unique yang direncanakan: `PK(id)`; `UNIQUE(service_request_id,seller_id)`; `UNIQUE INDEX(service_request_id) WHERE status='accepted'`; `INDEX(seller_id)`.
+Indeks dan constraint unik: `PK(id)`; `UNIQUE(service_request_id,seller_id)`; `UNIQUE INDEX(service_request_id) WHERE status='accepted'`; `INDEX(seller_id)`.
 
 ### 11.8. `orders`
 
@@ -1135,7 +1146,7 @@ Indeks/unique yang direncanakan: `PK(id)`; `UNIQUE(service_request_id,seller_id)
 - Pengajuan pending tidak membekukan transaksi. Terminal order membuat pengajuan pending voided; riwayat lama masuk audit sebelum pengajuan baru.
 - UNIQUE(id,total_price) mendukung composite FK pembayaran. Tidak ada hard delete atau duplikasi total harga.
 
-Indeks/unique yang direncanakan: `PK(id)`; `UNIQUE(creation_key)`; `UNIQUE(price_offer_id)`; `UNIQUE(id,total_price)`; `INDEX(buyer_id,status,order_date)`; `INDEX(seller_id,status,order_date)`; `INDEX(gig_id)`; `INDEX(cancellation_requested_by_id)`.
+Indeks dan constraint unik: `PK(id)`; `UNIQUE(creation_key)`; `UNIQUE(price_offer_id)`; `UNIQUE(id,total_price)`; `INDEX(buyer_id,status,order_date)`; `INDEX(seller_id,status,order_date)`; `INDEX(gig_id)`; `INDEX(cancellation_requested_by_id)`.
 
 ### 11.9. `payments`
 
@@ -1146,7 +1157,7 @@ Indeks/unique yang direncanakan: `PK(id)`; `UNIQUE(creation_key)`; `UNIQUE(price
 - Refund penuh = amount, tidak perlu kolom nominal refund identik.
 - Buat payments tanpa verified-proof FK dahulu, buat payment_proofs dan unique pendukungnya, baru ALTER TABLE ADD composite FK; rollback melepas FK terlebih dahulu.
 
-Indeks/unique yang direncanakan: `PK(id)`; `UNIQUE(order_id)`; `INDEX(verified_proof_id)`; `INDEX(verified_by_user_id)`; `INDEX(verified_by_admin_id)`; `INDEX(refund_status)`; `INDEX(refund_confirmed_by_user_id)`; `INDEX(refund_confirmed_by_admin_id)`.
+Indeks dan constraint unik: `PK(id)`; `UNIQUE(order_id)`; `INDEX(verified_proof_id)`; `INDEX(verified_by_user_id)`; `INDEX(verified_by_admin_id)`; `INDEX(refund_status)`; `INDEX(refund_confirmed_by_user_id)`; `INDEX(refund_confirmed_by_admin_id)`.
 
 ### 11.10. `payment_proofs`
 
@@ -1156,7 +1167,7 @@ Indeks/unique yang direncanakan: `PK(id)`; `UNIQUE(order_id)`; `INDEX(verified_p
 - Admin tidak menimpa seller_review_status. Verifikasi administratif tercatat di payments/report/audit, sehingga penolakan asli tetap tersimpan.
 - Pernah rejected diperoleh dari riwayat; tidak direset setelah upload baru.
 
-Indeks/unique yang direncanakan: `PK(id)`; `UNIQUE(payment_id,attempt_no)`; `UNIQUE(id,payment_id)`; `UNIQUE INDEX(payment_id) WHERE seller_review_status='pending'`; `INDEX(reviewed_by_seller_id)`.
+Indeks dan constraint unik: `PK(id)`; `UNIQUE(payment_id,attempt_no)`; `UNIQUE(id,payment_id)`; `UNIQUE INDEX(payment_id) WHERE seller_review_status='pending'`; `INDEX(reviewed_by_seller_id)`.
 
 ### 11.11. `revisions`
 
@@ -1166,7 +1177,7 @@ Indeks/unique yang direncanakan: `PK(id)`; `UNIQUE(payment_id,attempt_no)`; `UNI
 - requested -> in_progress -> completed atau requested -> completed; in_progress informasional, bukan persetujuan Seller.
 - Catatan/urutan/order tidak diedit setelah submit; pembatalan parent menghentikan aksi tetapi menyimpan riwayat revisi.
 
-Indeks/unique yang direncanakan: `PK(id)`; `UNIQUE(order_id,revision_no)`; `UNIQUE(id,order_id)`; `UNIQUE INDEX(order_id) WHERE status IN ('requested','in_progress')`.
+Indeks dan constraint unik: `PK(id)`; `UNIQUE(order_id,revision_no)`; `UNIQUE(id,order_id)`; `UNIQUE INDEX(order_id) WHERE status IN ('requested','in_progress')`.
 
 ### 11.12. `order_deliveries`
 
@@ -1175,16 +1186,16 @@ Indeks/unique yang direncanakan: `PK(id)`; `UNIQUE(order_id,revision_no)`; `UNIQ
 - UNIQUE(revision_id) untuk non-NULL; composite FK (revision_id,order_id) -> revisions(id,order_id).
 - Seluruh rekaman immutable; submit memperbarui order menjadi delivered, dan revisi terkait completed, secara atomik.
 
-Indeks/unique yang direncanakan: `PK(id)`; `INDEX(order_id,submitted_at)`; `UNIQUE(revision_id)`; `UNIQUE INDEX(order_id) WHERE revision_id IS NULL`.
+Indeks dan constraint unik: `PK(id)`; `INDEX(order_id,submitted_at)`; `UNIQUE(revision_id)`; `UNIQUE INDEX(order_id) WHERE revision_id IS NULL`.
 
 ### 11.13. `reviews`
 
 - UNIQUE(order_id); CHECK rating BETWEEN 1 AND 5.
 - Rating, komentar, aktor, dan order immutable. Admin hanya dapat mengubah metadata penyembunyian dengan alasan dan audit.
 - Harus completed; belum ada ulasan; ulasan hidden tidak membuka hak menulis ulasan pengganti.
-- Rata-rata Seller berasal dari review tidak hidden pada order completed; tanpa review tampil Belum ada ulasan.
+- Katalog menghitung rata-rata dari ulasan Seller yang `is_hidden = false`. Layanan pembuatan ulasan mensyaratkan order `completed`.
 
-Indeks/unique yang direncanakan: `PK(id)`; `UNIQUE(order_id)`; `INDEX(reviewer_id)`; `INDEX(seller_id,is_hidden)`; `INDEX(hidden_by_admin_id)`.
+Indeks dan constraint unik: `PK(id)`; `UNIQUE(order_id)`; `INDEX(reviewer_id)`; `INDEX(seller_id,is_hidden)`; `INDEX(hidden_by_admin_id)`.
 
 ### 11.14. `chat_rooms`
 
@@ -1194,7 +1205,7 @@ Indeks/unique yang direncanakan: `PK(id)`; `UNIQUE(order_id)`; `INDEX(reviewer_i
 - Order/sumber/peserta harus cocok; ruang yang sudah terhubung tidak digunakan untuk order lain.
 - Autoarchived pada completed atau cancelled dengan refund none/confirmed; cancelled+pending atau disputed tetap dapat berkomunikasi.
 
-Indeks/unique yang direncanakan: `PK(id)`; `UNIQUE(order_id)`; `UNIQUE INDEX pra-pesan Gig aktif`; `UNIQUE INDEX pra-pesan offer aktif`; `INDEX(buyer_id,created_at)`; `INDEX(seller_id,created_at)`; `INDEX(gig_id)`; `INDEX(price_offer_id)`.
+Indeks dan constraint unik: `PK(id)`; `UNIQUE(order_id)`; `UNIQUE INDEX pra-pesan Gig aktif`; `UNIQUE INDEX pra-pesan offer aktif`; `INDEX(buyer_id,created_at)`; `INDEX(seller_id,created_at)`; `INDEX(gig_id)`; `INDEX(price_offer_id)`.
 
 ### 11.15. `chat_messages`
 
@@ -1203,7 +1214,7 @@ Indeks/unique yang direncanakan: `PK(id)`; `UNIQUE(order_id)`; `UNIQUE INDEX pra
 - refund_proof hanya Seller pada order dengan kewajiban refund; tetap dapat dikirim selama disputed.
 - Ruang archived read-only; participant dan kelayakan akses selalu diperiksa server; tidak ada endpoint edit/hapus pesan.
 
-Indeks/unique yang direncanakan: `PK(id)`; `UNIQUE(chat_room_id,client_message_key)`; `INDEX(chat_room_id,sent_at)`; `INDEX(sender_id)`; `INDEX(chat_room_id,read_at)`.
+Indeks dan constraint unik: `PK(id)`; `UNIQUE(chat_room_id,client_message_key)`; `INDEX(chat_room_id,sent_at)`; `INDEX(sender_id)`; `INDEX(chat_room_id,read_at)`.
 
 ### 11.16. `notifications`
 
@@ -1212,7 +1223,7 @@ Indeks/unique yang direncanakan: `PK(id)`; `UNIQUE(chat_room_id,client_message_k
 - Tidak ada pengiriman email/WhatsApp otomatis pada demo; event/broadcast setelah commit.
 - Isi notifikasi dibuat server; marking read tidak mengubah data bisnis.
 
-Indeks/unique yang direncanakan: `PK(id)`; `INDEX(user_id,read_at,created_at)`; `INDEX(admin_id,read_at,created_at)`; `INDEX(order_id)`; `INDEX(report_id)`.
+Indeks dan constraint unik: `PK(id)`; `INDEX(user_id,read_at,created_at)`; `INDEX(admin_id,read_at,created_at)`; `INDEX(order_id)`; `INDEX(report_id)`.
 
 ### 11.17. `reports`
 
@@ -1225,7 +1236,7 @@ Indeks/unique yang direncanakan: `PK(id)`; `INDEX(user_id,read_at,created_at)`; 
 - Order masuk disputed dan report terbentuk atomik; penutupan memulihkan atau menerapkan outcome dan audit bersama.
 - Admin mengakses chat hanya saat kasus ditangani dan masih pending; keputusan/riwayat ringkas tersimpan setelah penutupan.
 
-Indeks/unique yang direncanakan: `PK(id)`; `INDEX(reporter_id,created_at)`; `INDEX(handled_by_admin_id,status,created_at)`; `INDEX(order_id,order_stage_version,reporter_id)`; `UNIQUE INDEX(order_id) WHERE order_id IS NOT NULL AND status='pending'`; `UNIQUE INDEX(reporter_id,gig_id) WHERE gig_id IS NOT NULL AND status='pending'`; `UNIQUE INDEX(reporter_id,service_request_id) WHERE service_request_id IS NOT NULL AND status='pending'`; `UNIQUE INDEX(reporter_id,review_id) WHERE review_id IS NOT NULL AND status='pending'`; `UNIQUE INDEX(reporter_id,chat_room_id) WHERE chat_room_id IS NOT NULL AND status='pending'`; `INDEX(gig_id)`; `INDEX(service_request_id)`; `INDEX(review_id)`; `INDEX(chat_room_id)`.
+Indeks dan constraint unik: `PK(id)`; `INDEX(reporter_id,created_at)`; `INDEX(handled_by_admin_id,status,created_at)`; `INDEX(order_id,order_stage_version,reporter_id)`; `UNIQUE INDEX(order_id) WHERE order_id IS NOT NULL AND status='pending'`; `UNIQUE INDEX(reporter_id,gig_id) WHERE gig_id IS NOT NULL AND status='pending'`; `UNIQUE INDEX(reporter_id,service_request_id) WHERE service_request_id IS NOT NULL AND status='pending'`; `UNIQUE INDEX(reporter_id,review_id) WHERE review_id IS NOT NULL AND status='pending'`; `UNIQUE INDEX(reporter_id,chat_room_id) WHERE chat_room_id IS NOT NULL AND status='pending'`; `INDEX(gig_id)`; `INDEX(service_request_id)`; `INDEX(review_id)`; `INDEX(chat_room_id)`.
 
 ### 11.18. `report_clarifications`
 
@@ -1233,7 +1244,7 @@ Indeks/unique yang direncanakan: `PK(id)`; `INDEX(reporter_id,created_at)`; `IND
 - Privat bagi recipient dan Admin penangan; jawaban susulan tidak mengubah due_at.
 - Indicator overdue dihitung saat dibaca, tanpa job penutupan atau keputusan otomatis.
 
-Indeks/unique yang direncanakan: `PK(id)`; `INDEX(report_id,requested_at)`; `INDEX(requested_by_admin_id)`; `INDEX(recipient_user_id,due_at)`.
+Indeks dan constraint unik: `PK(id)`; `INDEX(report_id,requested_at)`; `INDEX(requested_by_admin_id)`; `INDEX(recipient_user_id,due_at)`.
 
 ### 11.19. `report_clarification_responses`
 
@@ -1241,7 +1252,7 @@ Indeks/unique yang direncanakan: `PK(id)`; `INDEX(report_id,requested_at)`; `IND
 - Respondent harus recipient dan kasus masih pending; boleh beberapa jawaban, tidak menimpa.
 - Seluruh rekaman immutable; keterlambatan setiap jawaban dapat dihitung, tidak mereset tenggat.
 
-Indeks/unique yang direncanakan: `PK(id)`; `INDEX(clarification_id,submitted_at)`; `INDEX(respondent_id)`.
+Indeks dan constraint unik: `PK(id)`; `INDEX(clarification_id,submitted_at)`; `INDEX(respondent_id)`.
 
 ### 11.20. `ktm_verification_requests`
 
@@ -1252,7 +1263,7 @@ Indeks/unique yang direncanakan: `PK(id)`; `INDEX(clarification_id,submitted_at)
 - Approval menyalin NIM ke users dan is_verified=true secara atomik; unique NIM final diperiksa dalam transaksi.
 - Riwayat foto/nama/kandidat lama immutable; tidak menyimpan salinan raw OCR yang tidak dibutuhkan.
 
-Indeks/unique yang direncanakan: `PK(id)`; `INDEX(user_id,submitted_at)`; `INDEX(reviewed_by_admin_id)`; `UNIQUE INDEX satu pengajuan belum selesai per user`; `UNIQUE INDEX satu approved per user`.
+Indeks dan constraint unik: `PK(id)`; `INDEX(user_id,submitted_at)`; `INDEX(reviewed_by_admin_id)`; `UNIQUE INDEX satu pengajuan belum selesai per user`; `UNIQUE INDEX satu approved per user`.
 
 ### 11.21. `audit_logs`
 
@@ -1260,9 +1271,9 @@ Indeks/unique yang direncanakan: `PK(id)`; `INDEX(user_id,submitted_at)`; `INDEX
 - UPDATE/DELETE ditolak oleh perlindungan database; audit ikut rollback bila transaksi gagal.
 - Password/hash, cookie/token sesi, rahasia aplikasi, dan isi biner berkas tidak dicatat.
 - entity_type/entity_id tidak digambar sebagai FK; FK order/report/actor merupakan relasi nyata.
-- Akses audit disesuaikan konteks otorisasi; bukan endpoint eksplorasi umum data privat.
+- Panel Admin menampilkan metadata dan perubahan yang diizinkan melalui [`AuditQuery`](app/Services/Admin/AuditQuery.php). Kolom JSON tersimpan dapat lebih luas daripada proyeksi pada panel.
 
-Indeks/unique yang direncanakan: `PK(id)`; `INDEX(entity_type,entity_id,occurred_at)`; `INDEX(order_id,occurred_at)`; `INDEX(report_id,occurred_at)`; `INDEX(actor_user_id)`; `INDEX(actor_admin_id)`.
+Indeks dan constraint unik: `PK(id)`; `INDEX(entity_type,entity_id,occurred_at)`; `INDEX(order_id,occurred_at)`; `INDEX(report_id,occurred_at)`; `INDEX(actor_user_id)`; `INDEX(actor_admin_id)`.
 
 ## 12. Business Rules Related to Data
 
@@ -1298,7 +1309,7 @@ Order complaint pada awaiting_payment relevan setelah penolakan bukti; kasus tan
 - pending → rejected: hanya pihak lawan, alasan wajib; transaksi tidak otomatis disputed.
 - pending → withdrawn: hanya pengaju, belum disputed.
 - pending → voided: order telah completed/ditutup oleh keputusan akhir Admin.
-- Pending tidak membekukan transaksi; jika tidak direspons 24 jam pengaju boleh mengadukan ketidakresponsifan.
+- Pending tidak membekukan transaksi. Banner menandai respons yang lewat 24 jam. Pihak tetap dapat merespons atau mengajukan komplain sesuai tahap transaksi dan batas kasus aktif.
 - Selama disputed seluruh aksi cancellation dibekukan; penutupan sengketa oleh Admin.
 - Sebelum pengajuan baru mengganti kolom request saat ini, audit menyimpan nilai lama. cancellation_version mencegah jawaban halaman lama berlaku pada pengajuan baru.
 
@@ -1408,9 +1419,9 @@ flowchart LR
 
 Badge chat berasal dari chat_messages.read_at. Tidak perlu menyalin setiap isi pesan ke notification body; event harus memakai ID/state server agar reconnect/retry tidak menggandakan tampilan. Semua pesan dan event tetap mengikuti hak recipient.
 
-### Seeder yang diminta
+### Seeder demo
 
-Seeder adalah Must Have implementasi berikutnya, bukan file kode yang dibuat pada tahap dokumentasi ini.
+[`DemoSeeder`](database/seeders/DemoSeeder.php) menyiapkan data bisnis fiktif, berkas demo, dan skenario kedua jalur transaksi. [`DemoFixturesTest`](tests/Feature/DemoFixturesTest.php) memeriksa cakupan dan konsistensi fixture.
 
 | Fixture | Cakupan |
 |---|---|
@@ -1433,21 +1444,28 @@ Identitas tidak memakai data pribadi nyata. QRIS contoh tidak dapat dipakai untu
 
 ## 14. API Architecture
 
-Endpoint berikut adalah boundary first-party yang direncanakan; aksi UI dapat dipetakan ke Livewire. Tidak membangun API publik terpisah.
+Aplikasi menggunakan rute web first-party dan endpoint Livewire untuk antarmukanya. Rute Admin terdaftar pada [`routes/verification.php`](routes/verification.php), [`routes/reports.php`](routes/reports.php), dan [`routes/notifications.php`](routes/notifications.php).
 
 | Boundary | Izin dan perilaku |
 |---|---|
-| GET /, /jasa, /jasa/{gig}, /permintaan, /permintaan/{request} | Publik read-only atas konten yang layak; hidden/history mengikuti policy |
+| GET /, /jasa, /jasa/{gig}, /permintaan, /permintaan/{serviceRequest} | Publik read-only atas konten yang layak. Akses konten tersembunyi dan historis mengikuti policy. |
 | GET/POST /login | Satu form mahasiswa/Admin; email valid domain mana pun; guard dipilih server |
 | GET/POST /register | Mahasiswa saja; @apps.ipb.ac.id dan global uniqueness |
 | POST /logout | Akhiri identitas aktif dan sesi |
 | /profil, /verifikasi-ktm | Pemilik auth; penguncian identitas/pengajuan |
-| /pesanan dan /pesanan/{order} | Pihak order; setiap action tetap divalidasi state/policy |
+| GET /pesanan | Guard `web` dan verifikasi KTM. Mahasiswa terverifikasi dapat membuka daftar pembelian, pesanan masuk, dan riwayat. |
+| GET /pesanan/{order} | Detail bagi pihak order. Admin dapat melihat detail melalui `OrderPolicy` ketika menangani komplain order `pending` tersebut. |
+| GET /pesanan/{order}/pembayaran, /pesanan/{order}/pembayaran/qris | `OrderPolicy` yang sama berlaku untuk tampilan pembayaran. Halaman QRIS juga mensyaratkan metode QRIS tersedia pada snapshot order. |
 | /chat dan aksi pesan | Peserta verified; existing order/suspend/archive/dispute mengikuti policy |
-| /admin dan antrean KTM/kategori/laporan | auth admin; evidence chat hanya kasus pending yang diambil |
+| GET /admin | Dashboard Admin dengan jumlah mahasiswa, pesanan aktif, sengketa, nilai pembayaran tervalidasi, prioritas KTM dan laporan, serta aktivitas audit terbaru. |
+| GET /admin/pesanan | Daftar baca-saja dengan pencarian nomor pesanan, judul, pembeli, atau penjual. Filter mencakup status pesanan, jenis transaksi, status dan metode pembayaran, serta refund. Filter **Pesanan aktif** mencakup semua status selain `completed` dan `cancelled`. Tautan **Lihat aktivitas** mengisi filter `orderId` di Activity Log. |
+| GET /admin/audit-log | **Activity Log** menampilkan waktu WIB, aktor, aktivitas, target/referensi, dan catatan/alasan. Pencarian mengenali kode serta label aktivitas dan target. Filter mencakup aktor, target, aktivitas, ID pesanan, dan rentang tanggal WIB. Snapshot `before_data` dan `after_data` tetap disimpan untuk audit internal, sedangkan daftar hanya memuat metadata. |
+| /admin/ktm, /admin/kategori, /admin/laporan, /admin/moderasi, /admin/notifikasi | Antrean verifikasi, pengelolaan kategori, penanganan laporan, moderasi, dan inbox Admin. Aksi laporan dan bukti privat mengikuti konteks penanganan. |
 | GET /berkas/{jenis}/{id} | Jenis whitelist dan ID domain record, tidak menerima raw storage path |
 | POST /broadcasting/auth | Guard dan channel policy sesuai identitas |
 | Endpoint Livewire yang dihasilkan paket | Semua aksi memanggil policy/service; tidak menganggap properti client aman |
+
+`/admin/pesanan` dan `/admin/audit-log` memakai middleware `auth:admin,web` dengan Gate `inspect-admin-records` yang mensyaratkan model `Admin`. Komponen Livewire memeriksa sesi guard `admin` dan menggunakan pencarian, filter, pengurutan, serta paginasi di server. Operasi penanganan kasus tetap melalui halaman laporan dan kebijakan aksesnya.
 
 Pemetaan kegagalan:
 - Belum login: redirect login untuk halaman, 401 untuk request yang memerlukan respons mesin.
@@ -1479,10 +1497,11 @@ Validasi login tidak boleh memakai aturan domain mahasiswa sehingga memblokir Ad
 | Avatar, bio, nama, reputasi, Gig/portofolio yang layak | Publik sesuai tampilan yang disepakati |
 | Email, NIM, WhatsApp, KTM | Pemilik dan Admin sesuai tugas; tidak publik |
 | Rekening/QRIS profil | Pemilik; snapshot pembayaran kepada pihak order dan Admin berwenang |
-| Proof/delivery/order/chat | Pihak terkait; Admin hanya dalam konteks berwenang |
+| Metadata transaksi | Admin dapat meninjau daftar lintas pesanan. Ringkasan berisi pihak transaksi, judul snapshot, status, total, metode pembayaran, dan status refund. |
+| Detail order, bukti bayar, hasil, dan chat | Pihak terkait. Admin mengakses detail dan bukti sesuai jenis berkas dan konteks kasus `pending` yang ditanganinya. |
 | Klarifikasi dan mutasi privat | Recipient dan Admin penangan |
 | Putusan/reason | Pihak yang terdampak; bukan seluruh bukti privat |
-| Audit | Akses terbatas konteks; tidak ada browser audit publik |
+| Audit | Admin dapat melihat metadata lintas kejadian. Alasan kasus milik Admin lain dikecualikan dari tampilan dan pencarian. Tautan laporan hanya diberikan jika kasus belum diambil atau ditangani Admin yang sedang masuk. |
 
 ```mermaid
 flowchart TD
@@ -1516,7 +1535,7 @@ CSRF, escaping, batas ukuran/MIME, path buatan server, rate limit login, dan sec
 | Kategori | CRUD terbatas tambah/rename/aktif/nonaktif; tidak ada delete |
 | Deployment | Docker lokal utama, VPS opsional |
 | Pembayaran | Simulasi demo; validasi tetap melalui alur aplikasi |
-| Prioritas | Pelaporan review/chat Should Have pertama; lupa password hold |
+| Prioritas | Pelaporan review/chat adalah Should Have yang sudah tersedia. Pemulihan password mandiri tetap hold. |
 
 ### Batas dan keputusan implementasi
 
@@ -1529,9 +1548,7 @@ CSRF, escaping, batas ukuran/MIME, path buatan server, rate limit login, dan sec
 - Satu instance memakai file session/cache; skala multi-instance memerlukan review arsitektur berikutnya.
 - Tidak ada purge otomatis. Backup harus mencakup file yang dirujuk snapshot, bukan hanya tabel.
 - Tidak memakai text search service eksternal. Pencarian judul/deskripsi/nama Seller di PostgreSQL memadai untuk dataset demo; indeks tambahan dievaluasi setelah pengukuran.
-- Target performa dan OCR pada PRD belum hasil benchmark. Build/engine, ketepatan OCR fixture, SQL migrations/rollback, dan seluruh acceptance diuji ketika implementasi tersedia.
-- Versi patch/runtime image yang belum diverifikasi tetap TBD pada TECH_STACK. Tidak mengklaim dependency resolution sudah lulus.
-- Tiga dokumen ini merupakan keluaran fase spesifikasi. Implementasi aplikasi dan seeder mengikuti rancangan yang disetujui, tanpa menambahkan dokumentasi lain secara otomatis.
+- Target performa halaman dan durasi OCR tetap dicatat sebagai target PRD. Suite integrasi mencakup skema, rollback migrasi, konkurensi PostgreSQL, alur domain, dan akses Panel Admin. Versi runtime dan cakupan pengujian dicatat pada [TECH_STACK.md](TECH_STACK.md).
 
 ### Checklist verifikasi implementasi
 

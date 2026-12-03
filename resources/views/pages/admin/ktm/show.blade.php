@@ -5,10 +5,10 @@
 @section('content')
     <div class="stack">
         <div>
-            <a href="{{ route('admin.ktm.index') }}" class="text-sm font-semibold text-campus-link hover:underline">← Kembali ke Antrean KTM</a>
+            <a href="{{ route('admin.ktm.index') }}" class="text-sm font-semibold text-campus-link hover:underline">Review KTM</a>
         </div>
         <x-ui.section-header title="Detail Pengajuan KTM" :subtitle="$verification->name_snapshot">
-            <x-domain.status-badge :status="$verification->status"/>
+            <x-domain.status-badge :status="$verification->status" admin/>
         </x-ui.section-header>
 
         @error('review')
@@ -19,7 +19,7 @@
             <x-ui.card class="stack">
                 <h2>Foto KTM</h2>
                 <a href="{{ route('files.show', ['jenis' => 'ktm', 'id' => $verification->id]) }}" target="_blank" rel="noopener" class="block rounded-campus-field">
-                    <img src="{{ route('files.show', ['jenis' => 'ktm', 'id' => $verification->id]) }}" alt="Foto KTM yang diajukan, buka ukuran penuh" class="max-h-[34rem] w-full rounded-campus-field bg-campus-background object-contain">
+                    <img src="{{ route('files.show', ['jenis' => 'ktm', 'id' => $verification->id]) }}" alt="Buka foto KTM ukuran penuh" class="max-h-[34rem] w-full rounded-campus-field bg-campus-background object-contain">
                 </a>
             </x-ui.card>
 
@@ -39,7 +39,7 @@
                         <dd>{{ $verification->submitted_at->timezone('Asia/Jakarta')->translatedFormat('j M Y, H:i') }} WIB</dd>
                     </div>
                     <div class="rounded-campus-field bg-campus-background px-4 py-3">
-                        <dt class="text-campus-muted">Kandidat NIM hasil OCR</dt>
+                        <dt class="text-campus-muted">NIM hasil OCR</dt>
                         <dd class="mt-1 font-mono text-lg font-semibold">{{ $verification->ocr_nim_candidate ?? '—' }}</dd>
                     </div>
                     @if ($verification->ocr_finished_at)
@@ -59,12 +59,12 @@
                             @php($invalid = old('decision') === $decision && $errors->has('reason'))
                             <x-ui.modal :title="$label.' · '.$verification->name_snapshot" :open="$invalid">
                                 <x-slot:trigger><x-ui.button :variant="$decision === 'reject' ? 'danger' : 'primary'">{{ $label }}</x-ui.button></x-slot:trigger>
-                                <p>{{ $decision === 'reject' ? 'Mahasiswa akan menerima alasan penolakan dan dapat mengajukan KTM kembali.' : 'Identitas mahasiswa akan diverifikasi dengan NIM '.$verification->ocr_nim_candidate.'.' }}</p>
+                                <p>{{ $decision === 'reject' ? 'Mahasiswa akan menerima alasan penolakan dan bisa mengajukan ulang KTM.' : 'NIM '.$verification->ocr_nim_candidate.' akan digunakan untuk verifikasi identitas mahasiswa.' }}</p>
                                 <form method="POST" action="{{ route('admin.ktm.'.$decision, $verification) }}" class="stack">
                                     @csrf
                                     <input type="hidden" name="decision" value="{{ $decision }}">
                                     <div class="field">
-                                        <label for="reason-{{ $decision }}">{{ $decision === 'reject' ? 'Alasan penolakan' : 'Catatan pemeriksaan (opsional)' }}</label>
+                                        <label for="reason-{{ $decision }}">{{ $decision === 'reject' ? 'Alasan penolakan' : 'Catatan verifikasi (opsional)' }}</label>
                                         <textarea name="reason" id="reason-{{ $decision }}" class="field-control" minlength="5" maxlength="1000" rows="3"
                                             @required($decision === 'reject') @if($invalid) aria-invalid="true" aria-describedby="reason-error" @endif>{{ $invalid && is_string(old('reason')) ? old('reason') : '' }}</textarea>
                                         @if($invalid)<p id="reason-error" class="field-error" role="alert">{{ $errors->first('reason') }}</p>@endif
@@ -81,13 +81,13 @@
         </div>
         @if ($history->isNotEmpty())
             <x-ui.card class="stack">
-                <h2>Pengajuan lain dari mahasiswa ini</h2>
+                <h2>Pengajuan Lain dari Mahasiswa Ini</h2>
                 <ul class="divide-y divide-campus-border">
                     @foreach ($history as $entry)
                         <li class="flex flex-wrap items-center gap-3 py-2">
                             <a class="text-campus-link hover:underline" href="{{ route('admin.ktm.show', $entry) }}">Pengajuan #{{ $entry->id }}</a>
                             <x-ui.wib-time :date="$entry->submitted_at"/>
-                            <x-domain.status-badge :status="$entry->status"/>
+                            <x-domain.status-badge :status="$entry->status" admin/>
                             @if ($note = $entry->review_reason ?? $entry->ocr_error)<p class="w-full">{{ $note }}</p>@endif
                         </li>
                     @endforeach

@@ -45,9 +45,9 @@ class AdminKtmController extends Controller
         $validated = $request->validate([
             'reason' => [$approve ? 'nullable' : 'required', 'string', 'min:5', 'max:1000'],
         ], [
-            'reason.required' => 'Tuliskan alasan penolakan.',
-            'reason.min' => 'Alasan harus berisi minimal 5 karakter.',
-            'reason.max' => 'Alasan harus berisi maksimal 1.000 karakter.',
+            'reason.required' => 'Tulis alasan penolakan.',
+            'reason.min' => 'Gunakan minimal 5 karakter.',
+            'reason.max' => 'Gunakan maksimal 1.000 karakter.',
         ]);
 
         $ktm->review($request->user(), $verification, $approve, $validated['reason'] ?? null);

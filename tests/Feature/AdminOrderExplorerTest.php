@@ -20,8 +20,10 @@ final class AdminOrderExplorerTest extends PostgresTestCase
         $payment = $order->payment;
 
         $this->actingAs($admin, 'admin')->get(route('admin.orders.index', ['search' => $order->reference()]))
-            ->assertOk()->assertSee($order->reference())->assertSee($order->title_snapshot)
+            ->assertOk()->assertSee('<h1>Order</h1>', false)->assertSee($order->reference())->assertSee($order->title_snapshot)
             ->assertSee($order->buyer->name)->assertSee($order->seller->name)
+            ->assertSee('Menunggu pengembalian dana')->assertSee('Activity Log')
+            ->assertSee('Pending')->assertSee('Verified')
             ->assertSee(route('admin.audit.index', ['orderId' => $order->id]))
             ->assertDontSee($order->creation_key)->assertDontSee(route('orders.payment.show', $order));
 
@@ -33,7 +35,21 @@ final class AdminOrderExplorerTest extends PostgresTestCase
             ->call('resetFilters')->set('search', $order->seller->name)
             ->assertViewHas('rows', fn ($rows) => $rows->total() > 0 && $rows->every(
                 fn ($item) => in_array($order->seller->name, [$item->seller->name, $item->buyer->name], true)))
-            ->set('search', '%')->assertSee('Tidak ada pesanan yang cocok.');
+            ->set('search', '%')->assertSee('Tidak ada order yang sesuai')
+            ->assertSee('Ubah kata kunci atau filter untuk mencari order lain.');
+    }
+
+    public function test_admin_order_status_labels_match_the_filter_and_badge(): void
+    {
+        $this->actingAs(Admin::firstOrFail(), 'admin');
+
+        Livewire::test(Index::class)
+            ->set('status', 'disputed')
+            ->assertSeeHtml('value="disputed" selected>Disputed</option>')
+            ->assertSeeHtml('<span class="badge badge-danger">Disputed</span>')
+            ->set('status', 'completed')
+            ->assertSeeHtml('value="completed" selected>Completed</option>')
+            ->assertSeeHtml('<span class="badge badge-success">Completed</span>');
     }
 
     public function test_a_different_admin_sees_transaction_metadata_without_case_or_payment_access(): void

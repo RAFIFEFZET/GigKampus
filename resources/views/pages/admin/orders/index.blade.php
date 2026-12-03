@@ -1,7 +1,7 @@
 @extends('layouts.admin')
-@section('title', 'Pesanan')
+@section('title', 'Order')
 
 @section('content')
-    <x-ui.section-header title="Pesanan"/>
+    <x-ui.section-header title="Order"/>
     <livewire:admin.orders.index/>
 @endsection

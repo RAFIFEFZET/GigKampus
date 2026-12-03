@@ -32,6 +32,12 @@ class Index extends Component
         'account' => 'Akun Mahasiswa',
     ];
 
+    private const ACTION_LABEL_OVERRIDES = [
+        'unsuspend_gig' => 'Pulihkan Gig',
+        'suspend_user' => 'Suspend',
+        'unsuspend_user' => 'Aktifkan Lagi',
+    ];
+
     #[Url(as: 'jenis')]
     public string $section = 'gig';
 
@@ -153,13 +159,15 @@ class Index extends Component
             $item instanceof User => [$item->is_suspended ? 'unsuspend_user' : 'suspend_user'],
         };
 
-        return array_intersect_key(ModerationService::ACTION_LABELS, array_flip($available));
+        $actions = array_intersect_key(ModerationService::ACTION_LABELS, array_flip($available));
+
+        return array_replace($actions, array_intersect_key(self::ACTION_LABEL_OVERRIDES, $actions));
     }
 
     private function authorizeAction(Model $item, string $action): void
     {
         if (! array_key_exists($action, self::actions($item))) {
-            throw ValidationException::withMessages(['action' => 'Pilih tindakan yang tersedia untuk item ini.']);
+            throw ValidationException::withMessages(['action' => 'Pilih tindakan moderasi yang tersedia untuk baris ini.']);
         }
     }
 

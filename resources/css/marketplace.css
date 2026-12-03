@@ -20,7 +20,7 @@
     .category-tile { @apply flex min-h-11 items-center gap-2.5 rounded-full bg-white px-3 text-xs font-semibold shadow-sm md:min-h-[5.5rem] md:flex-col md:items-start md:justify-between md:rounded-2xl md:p-4 md:text-sm; }
     .category-tile img { @apply size-6; }
     .featured-grid { @apply grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-6; }
-    .gig-card { @apply flex min-w-0 flex-col rounded-[1.25rem] border border-campus-border bg-white p-2 shadow-sm transition-shadow hover:shadow-md; }
+    .gig-card { @apply flex min-w-0 flex-col rounded-[1.25rem] border border-campus-border bg-white p-2 shadow-sm; }
     .gig-cover { @apply relative grid aspect-[16/10] min-w-0 place-items-center overflow-hidden rounded-xl bg-campus-sky; }
     .gig-cover > img { @apply size-full object-cover; }
     .gig-cover > .gig-fallback { @apply size-8 object-contain; }

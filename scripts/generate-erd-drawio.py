@@ -20,9 +20,10 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[1]
 GRID = 18
 ATTRIBUTE_GAP = 48
-MARGIN = 24
+MARGIN = 54
+HEADER_HEIGHT = 110
 STEP = ((1, 0), (0, 1), (-1, 0), (0, -1))
-ARROWS = {"||": "ERmandOne", "optional": "ERzeroToOne", "many": "ERoneToMany", "o{": "ERzeroToMany"}
+ARROWS = {"||": "ERmandOne", "|o": "ERzeroToOne", "|{": "ERoneToMany", "o{": "ERzeroToMany"}
 
 @dataclass(frozen=True)
 class Palette:
@@ -39,98 +40,109 @@ class Palette:
                 f"fontColor={self.text};fontStyle={int(self.bold)};")
 
 
-ENTITY = Palette("#DBEAFE", "#1D4ED8", "#0F172A", 1.8, 11, True)
-DIAMOND = Palette("#FEF3C7", "#B45309", "#78350F", 1.4, 9, True)
-ATTRIBUTE = Palette("#FFFFFF", "#64748B", "#1E293B", 1, 9)
-PRIMARY = Palette("#EFF6FF", "#2563EB", "#0F172A", 1.2, 9, True)
-SPOKE_COLOR, SPOKE_WIDTH = "#94A3B8", 0.9
+ENTITY = Palette("#DBEAFE", "#1D4ED8", "#0F172A", 1.8, 16, True)
+DIAMOND = Palette("#FEF3C7", "#B45309", "#78350F", 1.4, 11, True)
+ATTRIBUTE = Palette("#FFFFFF", "#64748B", "#1E293B", 1, 10)
+PRIMARY = Palette("#EFF6FF", "#2563EB", "#0F172A", 1.2, 10, True)
+FOREIGN = Palette("#F0FDFA", "#0F766E", "#134E4A", 1.2, 10)
+ZONE_HEADING = Palette("none", "none", "#0F172A", 0, 19, True)
+LEGEND = Palette("none", "none", "#334155", 0, 14)
+SPOKE_COLOR, SPOKE_WIDTH = "#64748B", 0.9
 RELATION_COLOR, RELATION_WIDTH = "#334155", 1.35
 ATTRIBUTE_EDGE = ("endArrow=none;startArrow=none;edgeStyle=none;"
                   f"strokeColor={SPOKE_COLOR};strokeWidth={SPOKE_WIDTH};")
 RELATION_EDGE = (
-    "edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;"
+    "noEdgeStyle=1;orthogonal=1;rounded=0;"
     f"html=1;strokeColor={RELATION_COLOR};strokeWidth={RELATION_WIDTH};"
-    "endArrow=none;startSize=7;jumpStyle=arc;jumpSize=7;"
+    "endArrow=none;startSize=7;jumpStyle=gap;jumpSize=9;"
 )
 
-# Centers and sizes use the routing grid. These sides have clear approaches for
-# relationship connectors. Attributes occupy the other sides and their corners.
+# Centers and sizes use the routing grid. The listed sides reserve space for
+# relationship connectors. Attributes occupy the other sides and adjacent corners.
+ZONES = (
+    (6, 105, "Aktor & Referensi"),
+    (110, 196, "Katalog & Penawaran"),
+    (201, 337, "Transaksi, Pembayaran, & Hasil"),
+    (342, 510, "Chat, Sengketa, & Audit"),
+)
 PLACEMENT = {
     # table                            center x/y   width/height   clear sides
-    "banks":                           (26, 11,        6, 2,       "ES"),
-    "categories":                      (56,  7,        6, 2,       "ES"),
-    "ktm_verification_requests":       (18, 42,       12, 8,       "E"),
-    "users":                           (51, 41,       16, 18,      "ES"),
-    "service_requests":                (51, 19,       10, 8,       "SE"),
-    "gigs":                            (84, 19,       10, 6,       "S"),
-    "price_offers":                    (69, 58,       10, 6,       "NE"),
-    "orders":                         (102, 47,       20, 20,      "S"),
-    "payments":                       (110, 14,        8, 8,       "SE"),
-    "payment_proofs":                 (142, 14,       10, 8,       "WS"),
-    "revisions":                      (136, 35,        8, 4,       "SW"),
-    "order_deliveries":               (164, 35,        8, 6,       "WS"),
-    "reviews":                        (157, 56,        8, 4,       "W"),
-    "chat_rooms":                     (134, 63,        8, 4,       "WE"),
-    "chat_messages":                  (167, 82,       10, 8,       "W"),
-    "notifications":                   (62, 89,        8, 6,       "NE"),
-    "admins":                          (91, 88,        8, 4,       "NE"),
-    "reports":                        (118, 94,       12, 12,      "N"),
-    "audit_logs":                      (76, 113,      10, 6,       "NE"),
-    "report_clarifications":          (146, 107,      10, 4,       "NE"),
-    "report_clarification_responses": (171, 111,      12, 4,       "W"),
+    "banks":                           (25, 28,        8, 4,       "ES"),
+    "categories":                      (91, 18,        8, 4,       "ES"),
+    "users":                           (69, 79,       26, 28,      "ES"),
+    "ktm_verification_requests":       (34, 147,      16, 14,      "E"),
+    "admins":                          (85, 187,      10, 8,       "NE"),
+    "gigs":                           (143, 42,       14, 14,      "SE"),
+    "service_requests":               (135, 100,      16, 16,      "SE"),
+    "price_offers":                   (176, 145,      14, 12,      "NE"),
+    "payments":                       (229, 40,       20, 20,      "WS"),
+    "payment_proofs":                 (289, 25,       16, 14,      "WS"),
+    "orders":                         (243, 94,       36, 38,      "S"),
+    "revisions":                      (301, 89,       10, 8,       "NW"),
+    "order_deliveries":               (315, 140,      16, 14,      "NW"),
+    "reviews":                        (251, 164,      14, 12,      "NW"),
+    "chat_rooms":                     (372, 43,       24, 12,      "WE"),
+    "chat_messages":                  (454, 27,       16, 14,      "WS"),
+    "reports":                        (365, 105,      32, 28,      "W"),
+    "report_clarifications":          (438, 101,      20, 10,      "WE"),
+    "report_clarification_responses": (489, 133,      20, 10,      "WN"),
+    "notifications":                 (368, 167,      16, 12,      "NW"),
+    "audit_logs":                     (410, 200,      16, 12,      "NW"),
 }
 
-# The original foreign-key column names are preserved in each diamond's ID.
+# Read every relationship from the FK table toward the referenced table.
+# The original foreign-key column name remains in each diamond's ID.
 VERBS = {
-    "users": {"bank_id": "serves"},
-    "gigs": {"seller_id": "provides", "category_id": "classifies"},
-    "service_requests": {"buyer_id": "posts", "category_id": "groups"},
-    "price_offers": {"service_request_id": "elicits", "seller_id": "offers"},
+    "users": {"bank_id": "uses"},
+    "gigs": {"seller_id": "is published by", "category_id": "belongs to"},
+    "service_requests": {"buyer_id": "is posted by", "category_id": "belongs to"},
+    "price_offers": {"service_request_id": "responds to", "seller_id": "is submitted by"},
     "orders": {
-        "buyer_id": "places", "seller_id": "fulfills", "gig_id": "booked_as",
-        "price_offer_id": "accepted_as", "cancellation_requested_by_id": "seeks_cancel",
+        "buyer_id": "is placed by", "seller_id": "is fulfilled by", "gig_id": "books",
+        "price_offer_id": "comes from", "cancellation_requested_by_id": "has cancellation requester",
     },
     "payments": {
-        "order_id": "paid_via", "verified_proof_id": "backs",
-        "verified_by_user_id": "verifies", "verified_by_admin_id": "verifies",
-        "refund_confirmed_by_user_id": "confirms", "refund_confirmed_by_admin_id": "confirms",
+        "order_id": "pays for", "verified_proof_id": "selects verified proof",
+        "verified_by_user_id": "is verified by", "verified_by_admin_id": "is verified by",
+        "refund_confirmed_by_user_id": "has refund confirmer", "refund_confirmed_by_admin_id": "has refund confirmer",
     },
-    "payment_proofs": {"payment_id": "proven_by", "reviewed_by_seller_id": "checks"},
-    "revisions": {"order_id": "revised_by"},
-    "order_deliveries": {"order_id": "delivered_as", "revision_id": "resolves"},
+    "payment_proofs": {"payment_id": "documents", "reviewed_by_seller_id": "is reviewed by"},
+    "revisions": {"order_id": "requests changes to"},
+    "order_deliveries": {"order_id": "delivers work for", "revision_id": "fulfills"},
     "reviews": {
-        "order_id": "rated_with", "reviewer_id": "writes", "seller_id": "receives",
-        "hidden_by_admin_id": "hides",
+        "order_id": "rates", "reviewer_id": "is written by", "seller_id": "rates seller",
+        "hidden_by_admin_id": "is hidden by",
     },
     "chat_rooms": {
-        "buyer_id": "asks_in", "seller_id": "answers_in", "gig_id": "discussed_in",
-        "price_offer_id": "negotiated_in", "order_id": "links_to",
+        "buyer_id": "has buyer", "seller_id": "has seller", "gig_id": "discusses",
+        "price_offer_id": "discusses", "order_id": "is linked to",
     },
-    "chat_messages": {"chat_room_id": "contains", "sender_id": "sends"},
-    "notifications": {"user_id": "notifies", "admin_id": "alerts", "order_id": "triggers", "report_id": "signals"},
+    "chat_messages": {"chat_room_id": "belongs to", "sender_id": "is sent by"},
+    "notifications": {"user_id": "notifies", "admin_id": "notifies", "order_id": "references", "report_id": "references"},
     "reports": {
-        "reporter_id": "files", "gig_id": "flagged_in", "service_request_id": "flagged_in",
-        "review_id": "flagged_in", "chat_room_id": "flagged_in", "order_id": "disputed_in",
-        "handled_by_admin_id": "handles",
+        "reporter_id": "is filed by", "gig_id": "flags", "service_request_id": "flags",
+        "review_id": "flags", "chat_room_id": "flags", "order_id": "disputes",
+        "handled_by_admin_id": "is handled by",
     },
-    "report_clarifications": {"report_id": "clarified_by", "requested_by_admin_id": "requests", "recipient_user_id": "addresses"},
-    "report_clarification_responses": {"clarification_id": "answered_by", "respondent_id": "responds"},
-    "ktm_verification_requests": {"user_id": "submits", "reviewed_by_admin_id": "reviews"},
-    "audit_logs": {"actor_user_id": "acts_in", "actor_admin_id": "administers", "order_id": "logs_order", "report_id": "logs_case"},
+    "report_clarifications": {"report_id": "clarifies", "requested_by_admin_id": "is requested by", "recipient_user_id": "is addressed to"},
+    "report_clarification_responses": {"clarification_id": "answers", "respondent_id": "is submitted by"},
+    "ktm_verification_requests": {"user_id": "is submitted by", "reviewed_by_admin_id": "is reviewed by"},
+    "audit_logs": {"actor_user_id": "records actor", "actor_admin_id": "records actor", "order_id": "references", "report_id": "references"},
 }
 
-# Keep the ownership, source, lifecycle, and target links on the overview.
-DETAIL_RELATIONS = {
-    ("orders", "cancellation_requested_by_id"),
-    ("payments", "verified_by_user_id"), ("payments", "verified_by_admin_id"),
-    ("payments", "refund_confirmed_by_user_id"), ("payments", "refund_confirmed_by_admin_id"),
-    ("payment_proofs", "reviewed_by_seller_id"), ("reviews", "hidden_by_admin_id"),
-    ("notifications", "order_id"), ("notifications", "report_id"),
-    ("report_clarifications", "requested_by_admin_id"), ("report_clarifications", "recipient_user_id"),
-    ("report_clarification_responses", "respondent_id"), ("audit_logs", "actor_user_id"),
-    ("audit_logs", "actor_admin_id"),
-}
 COMPACT_COLUMNS = {"original_filename", "mime_type", "file_size", "updated_at", "ocr_finished_at"}
+
+
+def primary_key_alias(table):
+    singular = "category" if table == "categories" else table.removesuffix("s")
+    return f"{singular}_id"
+
+
+@dataclass(frozen=True)
+class Attribute:
+    name: str
+    label: str
+    keys: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -149,103 +161,100 @@ class Relation:
     def label(self):
         return VERBS[self.child][self.column]
 
-
-@dataclass(frozen=True)
-class RelationGroup:
-    parent: str
-    child: str
-    parent_marker: str
-    child_marker: str
-    roles: tuple[Relation, ...]
-
     @property
     def id(self):
-        return f"relation:{self.child}:" + "+".join(role.column for role in self.roles)
-
-    @property
-    def label(self):
-        return " /\n".join(role.label for role in self.roles)
-
-    @property
-    def detail(self):
-        return all(role.key in DETAIL_RELATIONS for role in self.roles)
-
-
-def group_relations(relations, full):
-    groups = {}
-    for rel in relations:
-        if full or rel.key not in DETAIL_RELATIONS:
-            pair = (rel.parent, rel.child, rel.parent_marker, rel.child_marker)
-            groups.setdefault(pair, []).append(rel)
-    return [RelationGroup(*pair, tuple(roles)) for pair, roles in groups.items()]
-
-
-def marker(token):
-    if token in {"o|", "|o"}:
-        token = "optional"
-    elif token in {"|{", "}|"}:
-        token = "many"
-    elif token == "}o":
-        token = "o{"
-    return ARROWS[token]
+        return f"relation:{self.child}:{self.column}"
 
 
 def read_schema():
-    mermaid = re.search(r"```mermaid\s+erDiagram\n(.*?)```", (ROOT / "ERD_ARCHITECTURE.md").read_text(encoding="utf-8"), re.S)[1]
-    documented = {}
-    documented_fk = {}
-    for table, body in re.findall(r"^    (\w+) \{\n(.*?)^    }", mermaid, re.M | re.S):
-        fields = [line.split(maxsplit=2) for line in body.strip().splitlines()]
-        documented[table] = [field[1] for field in fields]
-        documented_fk[table] = {field[1] for field in fields if len(field) == 3 and "FK" in field[2]}
-    relations = [
-        Relation(parent, child, column, marker(left), marker(right))
-        for parent, left, right, child, column in re.findall(
-            r'^    (\w+) (\S{2})--(\S{2}) (\w+) : "(\w+)"$', mermaid, re.M
-        )
-    ]
-
     columns = {}
     foreign_keys = {}
+    unique_keys = {}
     migrations = ROOT / "database" / "migrations"
-    for path in sorted(migrations.glob("*create_gigkampus*.php")):
+    for path in sorted(migrations.glob("*.php")):
         sql = path.read_text(encoding="utf-8")
         for table, body in re.findall(r"CREATE TABLE (\w+) \(\n(.*?)^[ \t]*\);", sql, re.M | re.S):
             fields = re.findall(r"^[ \t]+([a-z]\w*) ([A-Z][^\n]*),?$", body, re.M)
             columns[table] = {name: definition for name, definition in fields}
+            unique_keys[table] = [
+                {name} for name, definition in fields
+                if re.search(r"\b(?:PRIMARY KEY|UNIQUE)\b", definition)
+            ]
             for name, definition in fields:
                 match = re.search(r"REFERENCES (\w+) \(([^)]+)\)", definition)
                 if match:
                     foreign_keys[table, name] = (match[1], (name,), tuple(match[2].split(", ")))
             read_composite_keys(table, body, foreign_keys)
+            for key in re.findall(r"\b(?:PRIMARY KEY|UNIQUE) \(([\w, ]+)\)", body):
+                unique_keys[table].append(set(key.split(", ")))
         for table, constraint in re.findall(r"ALTER TABLE (\w+)\s+ADD CONSTRAINT ([^;]+);", sql):
             read_composite_keys(table, constraint, foreign_keys)
+            for key in re.findall(r"\b(?:PRIMARY KEY|UNIQUE) \(([\w, ]+)\)", constraint):
+                unique_keys[table].append(set(key.split(", ")))
+        # A filtered index limits a subset of the history. An expression index
+        # does not make an FK column itself unique.
+        for table, key in re.findall(r"CREATE UNIQUE INDEX \w+\s+ON (\w+) \(([\w, ]+)\)\s*;", sql):
+            unique_keys[table].append(set(key.split(", ")))
 
-    if set(columns) != set(PLACEMENT) or set(columns) != set(documented):
-        raise ValueError("Diagram layout, architecture, and migrations have different business tables")
-    if set(foreign_keys) != {rel.key for rel in relations} or set(foreign_keys) != {
+    if set(columns) != set(PLACEMENT):
+        raise ValueError("Diagram layout and migrations have different business tables")
+    if set(foreign_keys) != {
         (table, column) for table, verbs in VERBS.items() for column in verbs
     }:
-        raise ValueError("Architecture, migrations, and diagram labels have different foreign keys")
+        raise ValueError("Migrations and diagram labels have different foreign keys")
 
     fk_columns = {table: set() for table in columns}
-    for rel in relations:
-        target, local_columns, target_columns = foreign_keys[rel.key]
-        if target != rel.parent or target_columns[0] != "id":
-            raise ValueError(f"Unexpected migration target for {rel.key}")
-        required = "NOT NULL" in columns[rel.child][rel.column]
-        if required != (rel.parent_marker == "ERmandOne"):
-            raise ValueError(f"Architecture and migration disagree on optionality for {rel.key}")
-        fk_columns[rel.child].update(local_columns)
+    relations = []
+    for (child, column), (parent, local_columns, target_columns) in foreign_keys.items():
+        if set(target_columns) not in unique_keys[parent]:
+            raise ValueError(f"FK target {parent}{target_columns} has no matching unique key")
+        required = all(re.search(r"\b(?:NOT NULL|PRIMARY KEY)\b", columns[child][name]) for name in local_columns)
+        # A unique subset of a composite FK also prevents two rows from
+        # referencing the same parent. Example: payments.(verified_proof_id, id).
+        at_most_one = any(key.issubset(local_columns) for key in unique_keys[child])
+        relations.append(Relation(parent, child, column, ARROWS["||" if required else "|o"],
+                                  ARROWS["|o" if at_most_one else "o{"]))
+        fk_columns[child].update(local_columns)
 
+    check_architecture(columns, fk_columns, relations)
     attributes = {}
     for table, fields in columns.items():
-        if list(fields) != documented[table] or fk_columns[table] != documented_fk[table]:
-            raise ValueError(f"Architecture and migrations disagree on columns for {table}")
         if "PRIMARY KEY" not in fields["id"]:
             raise ValueError(f"Unexpected primary key for {table}")
-        attributes[table] = [name for name in fields if name == "id" or name not in fk_columns[table]]
+        attributes[table] = []
+        for name in fields:
+            keys = tuple(key for key, present in (("PK", name == "id"), ("FK", name in fk_columns[table])) if present)
+            display = primary_key_alias(table) if name == "id" else name
+            label = f"{display} ({', '.join(keys)})" if keys else display
+            attributes[table].append(Attribute(name, label, keys))
     return attributes, relations
+
+
+def check_architecture(columns, fk_columns, relations):
+    document = (ROOT / "ERD_ARCHITECTURE.md").read_text(encoding="utf-8")
+    mermaid = re.search(r"```mermaid\s+erDiagram\n(.*?)```", document, re.S)[1]
+    documented = {}
+    for table, body in re.findall(r"^    (\w+) \{\n(.*?)^    }", mermaid, re.M | re.S):
+        fields = [line.split(maxsplit=2) for line in body.strip().splitlines()]
+        alias = primary_key_alias(table)
+        if not any(field[1] == alias and "PK" in field[2].split(", ") for field in fields if len(field) == 3):
+            raise ValueError(f"Architecture is missing the ERD primary key alias for {table}")
+        documented[table] = ["id" if field[1] == alias else field[1] for field in fields]
+        if fk_columns.get(table) != {name for name, field in zip(documented[table], fields)
+                                      if len(field) == 3 and "FK" in field[2].split(", ")}:
+            raise ValueError(f"Architecture and migrations disagree on FK columns for {table}")
+    if documented != {table: list(fields) for table, fields in columns.items()}:
+        raise ValueError("Architecture and migrations disagree on business tables or columns")
+
+    markers = {**ARROWS, "o|": ARROWS["|o"], "}o": ARROWS["o{"]}
+    documented_edges = [
+        Relation(parent, child, column, markers[left], markers[right])
+        for parent, left, right, child, column in re.findall(
+            r'^    (\w+) (\S{2})--(\S{2}) (\w+) : "(\w+)"$', mermaid, re.M
+        )
+    ]
+    if Counter(documented_edges) != Counter(relations):
+        raise ValueError("Architecture and migrations disagree on FK endpoints or cardinalities")
 
 
 def read_composite_keys(table, definition, foreign_keys):
@@ -262,6 +271,7 @@ class Box:
     y: float
     width: int
     height: int
+    keys: tuple[str, ...] = ()
 
     @property
     def bounds(self):
@@ -329,10 +339,9 @@ def grid_round(value, interval=GRID):
     return round(value / interval) * interval
 
 
-def make_entities(full):
-    scale = 1.24 if full else 1.13
+def make_entities():
     return {
-        table: Box(f"entity:{table}", table, round(x * scale) * GRID, round(y * scale) * GRID,
+        table: Box(f"entity:{table}", table, x * GRID, y * GRID,
                    width * GRID, height * GRID)
         for table, (x, y, width, height, _gates) in PLACEMENT.items()
     }
@@ -369,31 +378,31 @@ def attribute_slots(entity, gates):
             yield corner, (x, y), (math.cos(radians), math.sin(radians)), abs(angle - start - 45) / 45
 
 
-def attribute_at(table, name, width, slot):
+def attribute_at(table, attribute, width, slot):
     _, start, (nx, ny), _ = slot
     rx, ry = width / 2, 13
     # The shared normal at the box and at the ellipse gives their actual minimum
     # separation, including at the four corners. It also fixes the spoke length.
     end = start[0] + nx * ATTRIBUTE_GAP, start[1] + ny * ATTRIBUTE_GAP
     support = math.hypot(rx * nx, ry * ny)
-    oval = Box(f"attribute:{table}:{name}", name, end[0] + rx ** 2 * nx / support,
-               end[1] + ry ** 2 * ny / support, width, 2 * ry)
+    oval = Box(f"attribute:{table}:{attribute.name}", attribute.label, end[0] + rx ** 2 * nx / support,
+               end[1] + ry ** 2 * ny / support, width, 2 * ry, attribute.keys)
     return oval, (start, end)
 
 
-def make_attributes(entities, columns, full):
+def make_attributes(entities, columns):
     ovals, rays = {}, {}
     occupied = list(entities.values())
     for table in sorted(entities, key=lambda name: -len(columns[name])):
         entity = entities[table]
         gates = PLACEMENT[table][-1]
-        names = [name for name in columns[table] if full or name not in COMPACT_COLUMNS]
-        widths = {name: max(60, text_width(name, 9) + 20) for name in names}
-        names.sort(key=lambda name: (-widths[name], name != "id"))
+        widths = {attribute: max(60, text_width(attribute.label, ATTRIBUTE.size, "PK" in attribute.keys) + 24)
+                  for attribute in columns[table]}
+        attributes = sorted(widths, key=lambda attribute: (-widths[attribute], attribute.name != "id"))
         slots = list(attribute_slots(entity, gates))
         counts = Counter()
         ovals[table] = []
-        for name in names:
+        for attribute in attributes:
             def rank(slot):
                 zone, position, normal, offset = slot
                 corner = len(zone) == 2
@@ -402,7 +411,7 @@ def make_attributes(entities, columns, full):
                         + 0.10 * (normal[1] >= 0) + 0.04 * (normal[0] > 0), position)
 
             for slot in sorted(slots, key=rank):
-                oval, ray = attribute_at(table, name, widths[name], slot)
+                oval, ray = attribute_at(table, attribute, widths[attribute], slot)
                 if not side_is_clear(entity, oval, gates) or any(overlaps(oval, other, 7) for other in occupied):
                     continue
                 if any(line_hits_oval(*other, oval) for other in rays.values()):
@@ -415,7 +424,7 @@ def make_attributes(entities, columns, full):
                 counts[slot[0]] += 1
                 break
             else:
-                raise ValueError(f"No attribute slot for {'Full' if full else 'Compact'} {table}.{name}")
+                raise ValueError(f"No attribute slot for {table}.{attribute.name}")
     return ovals, rays
 
 
@@ -548,7 +557,7 @@ class Router:
                 occupied = self.track.get(neighbor, 0)
                 if occupied and occupied != (axis(direction) ^ 15):
                     continue
-                new_cost = cost + 10 + (25 if direction != arrival else 0) + (72 if occupied else 0)
+                new_cost = cost + 10 + (25 if direction != arrival else 0) + (150 if occupied else 0)
                 for side in ((direction + 1) % 4, (direction - 1) % 4):
                     if self.track.get(next_point(neighbor, side), 0) & axis(direction):
                         new_cost += 6
@@ -602,8 +611,8 @@ class Router:
         return connection
 
     def add_relation(self, rel, first, second):
-        label_width = max(text_width(label, 9, True) for label in rel.label.splitlines())
-        width = max(2 * GRID, math.ceil((label_width * 1.35 + 16) / (2 * GRID)) * (2 * GRID))
+        label_width = text_width(rel.label, DIAMOND.size, DIAMOND.bold)
+        width = math.ceil((label_width * 1.5 + 18) / (2 * GRID)) * (2 * GRID)
         diamond = Box(rel.id, rel.label, 0, 0, width, 4 * GRID)
         route = self.search(first, second)
         result = self.diamond_on_route(diamond, route) if route else None
@@ -674,18 +683,16 @@ def simplify(points):
     yield points[-1]
 
 
-def make_relations(entities, ovals, rays, relations, full):
+def make_relations(entities, ovals, rays, relations):
     router = Router(list(entities.values()) + [box for group in ovals.values() for box in group], rays.values())
     diamonds, edges = [], []
-    selected = group_relations(relations, full)
 
     def priority(rel):
         parent, child = entities[rel.parent], entities[rel.child]
         distance = math.dist((parent.x, parent.y), (child.x, child.y))
-        return rel.detail, distance
+        return distance
 
-    selected.sort(key=priority)
-    for rel in selected:
+    for rel in sorted(relations, key=priority):
         diamond, halves = router.add_relation(rel, entities[rel.parent], entities[rel.child])
         diamonds.append(diamond)
         edges.extend(halves)
@@ -723,7 +730,7 @@ def perpendicular_crossing(a, b, c, d):
     return None
 
 
-def validate_layout(boxes, edges):
+def validate_layout(boxes, edges, rays):
     collisions = [(a.id, b.id) for a, b in combinations(boxes, 2) if overlaps(a, b)]
     if collisions:
         raise ValueError(f"{len(collisions)} bounding-box overlaps: {collisions}")
@@ -738,6 +745,9 @@ def validate_layout(boxes, edges):
             for obstacle in boxes:
                 if obstacle not in (edge.source, edge.target) and line_hits_box(start, end, obstacle):
                     raise ValueError(f"Path to {edge.target.id} intersects {obstacle.id}: {start} to {end}")
+            for spoke, (first, last) in rays.items():
+                if segments_touch(start, end, first, last):
+                    raise ValueError(f"Path to {edge.target.id} touches attribute connector {spoke}")
             step = path_direction(start, end)
             for index in range(round(math.dist(start, end) / GRID)):
                 segment = tuple(sorted((next_point(start, step, index), next_point(start, step, index + 1))))
@@ -749,13 +759,45 @@ def validate_layout(boxes, edges):
                for (first, a, b), (second, c, d) in combinations(segments, 2))
 
 
+def segments_touch(start, end, first, last):
+    # Relationship segments are orthogonal. Project an attribute connector onto
+    # the segment's fixed coordinate, then test the remaining coordinate.
+    along = int(start[0] == end[0])
+    fixed = 1 - along
+    low, high = sorted((start[along], end[along]))
+    if first[fixed] == last[fixed]:
+        return (start[fixed] == first[fixed] and
+                max(first[along], last[along]) >= low and min(first[along], last[along]) <= high)
+    fraction = (start[fixed] - first[fixed]) / (last[fixed] - first[fixed])
+    return 0 <= fraction <= 1 and low <= first[along] + fraction * (last[along] - first[along]) <= high
+
+
 def page_geometry(boxes, edges):
     edge_points = [point for edge in edges for point in edge.points]
     left = math.floor(min([box.bounds[0] for box in boxes] + [point[0] for point in edge_points]))
     top = math.floor(min([box.bounds[1] for box in boxes] + [point[1] for point in edge_points]))
     right = math.ceil(max([box.bounds[2] for box in boxes] + [point[0] for point in edge_points]))
     bottom = math.ceil(max([box.bounds[3] for box in boxes] + [point[1] for point in edge_points]))
-    return (MARGIN - left, MARGIN - top), (right - left + 2 * MARGIN, bottom - top + 2 * MARGIN)
+    return ((MARGIN - left, MARGIN + HEADER_HEIGHT - top),
+            (right - left + 2 * MARGIN, bottom - top + 2 * MARGIN + HEADER_HEIGHT))
+
+
+def headings(offset):
+    ox, _ = offset
+    for index, (left, right, label) in enumerate(ZONES, start=1):
+        left = max(MARGIN, left * GRID + ox)
+        width = right * GRID + ox - left
+        yield Box(f"zone:{index}", f"Zona {index} · {label}", left + width / 2,
+                  96, width, 40), ZONE_HEADING
+    yield Box("legend", "GigKampus · 21 tabel bisnis · 56 FK   |   (PK) alias kolom id · (FK) kolom referensi   |   "
+              "Baca kata kerja dari pemilik FK ke tabel rujukan.   |   ○ nol · | satu · kaki gagak banyak",
+              MARGIN + 850, 48, 1700, 32), LEGEND
+
+
+def attribute_palette(box):
+    if "PK" in box.keys:
+        return PRIMARY
+    return FOREIGN if "FK" in box.keys else ATTRIBUTE
 
 
 def connection_anchor(prefix, point, box):
@@ -770,7 +812,8 @@ def drawio_tree(name, entities, ovals, rays, diamonds, edges, offset, size):
     graph = ET.SubElement(sheet, "mxGraphModel", {
         "dx": "1200", "dy": "800", "grid": "0", "gridSize": str(GRID), "guides": "1", "tooltips": "1",
         "connect": "1", "arrows": "1", "fold": "1", "page": "0", "pageScale": "1",
-        "pageWidth": str(size[0]), "pageHeight": str(size[1]), "background": "#ffffff", "math": "0", "shadow": "0",
+        "pageWidth": str(size[0]), "pageHeight": str(size[1]), "background": "#FFFFFF",
+        "adaptiveColors": "none", "math": "0", "shadow": "0",
     })
     root = ET.SubElement(graph, "root")
     ET.SubElement(root, "mxCell", id="0")
@@ -797,13 +840,20 @@ def drawio_tree(name, entities, ovals, rays, diamonds, edges, offset, size):
                                    ([oval for group in ovals.values() for oval in group], ATTRIBUTE, "ellipse"),
                                    (diamonds, DIAMOND, "rhombus")):
         for box in boxes:
-            primary = shape == "ellipse" and box.label == "id"
-            style = (PRIMARY if primary else palette).style(shape)
-            label = "<u>id</u>" if primary else box.label.replace("\n", "<br>")
+            style = (attribute_palette(box) if shape == "ellipse" else palette).style(shape)
+            label = box.label.replace("\n", "<br>")
+            if "PK" in box.keys:
+                label = f"<u>{label}</u>"
             cell = ET.SubElement(root, "mxCell", id=box.id, value=label, style=style, vertex="1", parent="1")
             left, top, _, _ = box.bounds
             ET.SubElement(cell, "mxGeometry", {"x": f"{left + ox:.10g}", "y": f"{top + oy:.10g}",
                                                "width": str(box.width), "height": str(box.height), "as": "geometry"})
+    for box, palette in headings(offset):
+        cell = ET.SubElement(root, "mxCell", id=box.id, value=box.label, vertex="1", parent="1",
+                             style=palette.style("text;align=left;verticalAlign=middle;spacing=0"))
+        left, top, _, _ = box.bounds
+        ET.SubElement(cell, "mxGeometry", x=str(left), y=str(top),
+                      width=str(box.width), height=str(box.height), **{"as": "geometry"})
     ET.indent(mxfile)
     validate_xml(ET.fromstring(ET.tostring(mxfile)))
     return ET.ElementTree(mxfile)
@@ -836,7 +886,7 @@ def validate_xml(mxfile):
 
 def render_preview(path, entities, ovals, rays, diamonds, edges, crossings, offset, size):
     # The preview uses the same coordinates and waypoints as the editable XML.
-    zoom = 3
+    zoom = 2
     ox, oy = offset
     image = Image.new("RGB", (size[0] * zoom, size[1] * zoom), "white")
     draw = ImageDraw.Draw(image)
@@ -851,12 +901,15 @@ def render_preview(path, entities, ovals, rays, diamonds, edges, crossings, offs
         left, top, right, bottom = box.bounds
         return [xy((left, top)), xy((right, bottom))]
 
-    def label(box, palette, underline=False):
+    def label(box, palette, underline=False, heading=False):
         face = fonts(palette.size * zoom, palette.bold)
         spacing = 2 * zoom
         box_left, box_top, box_right, box_bottom = draw.multiline_textbbox(
             (0, 0), box.label, font=face, spacing=spacing, align="center")
-        x, y = xy((box.x, box.y))
+        if heading:
+            x, y = (round(box.bounds[0] * zoom) + (box_right - box_left) / 2, round(box.y * zoom))
+        else:
+            x, y = xy((box.x, box.y))
         position = x - (box_left + box_right) / 2, y - (box_top + box_bottom) / 2
         draw.multiline_text(position, box.label, font=face, fill=palette.text, spacing=spacing, align="center")
         if underline:
@@ -875,15 +928,8 @@ def render_preview(path, entities, ovals, rays, diamonds, edges, crossings, offs
                      and min(start[index], end[index]) < point[index] < max(start[index], end[index])]
             cursor = start
             for x, y in sorted(pause, key=lambda point: abs(point[index] - start[index])):
-                arc = []
-                for step in range(13):
-                    angle = math.pi * step / 12
-                    forward = -radius * math.cos(angle)
-                    outward = radius * math.sin(angle)
-                    arc.append((x + dx * forward + (outward if vertical else 0),
-                                y + dy * forward - (0 if vertical else outward)))
-                line([cursor] + arc, RELATION_COLOR, RELATION_WIDTH)
-                cursor = arc[-1]
+                line((cursor, (x - dx * radius, y - dy * radius)), RELATION_COLOR, RELATION_WIDTH)
+                cursor = x + dx * radius, y + dy * radius
             line((cursor, end), RELATION_COLOR, RELATION_WIDTH)
 
     def draw_marker(edge):
@@ -921,42 +967,49 @@ def render_preview(path, entities, ovals, rays, diamonds, edges, crossings, offs
         label(box, ENTITY)
     for group in ovals.values():
         for box in group:
-            primary = box.label == "id"
-            palette = PRIMARY if primary else ATTRIBUTE
+            palette = attribute_palette(box)
             draw.ellipse(outline(box), outline=palette.stroke, fill=palette.fill, width=round(palette.width * zoom))
-            label(box, palette, underline=primary)
+            label(box, palette, underline="PK" in box.keys)
     for box in diamonds:
         left, top, right, bottom = box.bounds
         points = [(left, box.y), (box.x, top), (right, box.y), (box.x, bottom)]
         draw.polygon([xy(point) for point in points], fill=DIAMOND.fill)
         line(points + points[:1], DIAMOND.stroke, DIAMOND.width)
         label(box, DIAMOND)
+    for box, palette in headings(offset):
+        label(box, palette, heading=True)
 
-    image.resize((2 * size[0], 2 * size[1]), Image.Resampling.LANCZOS).save(path, optimize=True)
+    image.save(path, optimize=True)
 
 
 def main():
     columns, relations = read_schema()
+    entities = make_entities()
+    all_ovals, all_rays = make_attributes(entities, columns)
+    diamonds, edges, crossings = make_relations(entities, all_ovals, all_rays, relations)
+    boxes = list(entities.values()) + [oval for group in all_ovals.values() for oval in group] + diamonds
+    crossing_count = validate_layout(boxes, edges, all_rays)
+    centers = [(box.x, box.y) for box in entities.values()]
+    spacing = median(min(math.dist(point, other) for other in centers if point != other) for point in centers)
+    offset, size = page_geometry(boxes, edges)
     outputs = []
     for full, name in ((False, "Compact"), (True, "Full_NonFK")):
-        entities = make_entities(full)
-        ovals, rays = make_attributes(entities, columns, full)
-        diamonds, edges, crossings = make_relations(entities, ovals, rays, relations, full)
-        boxes = list(entities.values()) + [oval for group in ovals.values() for oval in group] + diamonds
-        crossing_count = validate_layout(boxes, edges)
+        ovals = {table: [oval for oval in group if full or oval.keys or oval.label not in COMPACT_COLUMNS]
+                 for table, group in all_ovals.items()}
+        rays = {oval.id: all_rays[oval.id] for group in ovals.values() for oval in group}
         min_gap, max_gap = attribute_gaps(entities, ovals, rays)
-        centers = [(box.x, box.y) for box in entities.values()]
-        spacing = median(min(math.dist(point, other) for other in centers if point != other) for point in centers)
-        offset, size = page_geometry(boxes, edges)
-        tree = drawio_tree(name, entities, ovals, rays, diamonds, edges, offset, size)
+        tree = drawio_tree("Full" if full else "Compact", entities, ovals, rays, diamonds, edges, offset, size)
         stem = ROOT / "docs" / f"GigKampus_ERD_{name}"
         outputs.append((stem, tree, (entities, ovals, rays, diamonds, edges, crossings, offset, size)))
-        print(f"{name}: {len(entities)} entities, {sum(map(len, ovals.values()))} attributes, "
+        attributes = [oval for group in ovals.values() for oval in group]
+        print(f"{name}: {len(entities)} entities, {len(attributes)} attributes "
+              f"({sum('PK' in oval.keys for oval in attributes)} PKs, {sum('FK' in oval.keys for oval in attributes)} FK columns), "
               f"{len(diamonds)} diamonds, attribute gap {min_gap:.2f}-{max_gap:.2f} px, "
               f"{crossing_count} crossings, 0 shape overlaps, 0 collinear overlaps, 0 oval cuts, "
               f"{GRID} px lane grid, nearest-entity median {spacing:.1f} px, canvas {size[0]} x {size[1]}", flush=True)
     for stem, tree, preview in outputs:
-        tree.write(stem.with_suffix(".drawio"), encoding="utf-8", xml_declaration=True)
+        xml = ET.tostring(tree.getroot(), encoding="unicode", xml_declaration=True)
+        stem.with_suffix(".drawio").write_text(xml + "\n", encoding="utf-8", newline="\n")
         render_preview(stem.with_suffix(".png"), *preview)
 
 

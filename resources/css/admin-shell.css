@@ -116,7 +116,3 @@
     .admin-mobile-button, .admin-scrim { display: none; }
     .admin-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-@media (prefers-reduced-motion: no-preference) and (max-width: 63.99rem) {
-    .admin-rail.is-open { animation: admin-drawer-in 180ms cubic-bezier(.16, 1, .3, 1); }
-    @keyframes admin-drawer-in { from { transform: translateX(-100%); } to { transform: translateX(0); } }
-}

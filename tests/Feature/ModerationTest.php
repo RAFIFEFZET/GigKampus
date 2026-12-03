@@ -224,7 +224,9 @@ class ModerationTest extends PostgresTestCase
             ->set('search', (string) $gig->id)
             ->call('openAction', $gig->id, 'suspend_user')
             ->assertHasErrors('action')
+            ->assertSee('Pilih tindakan moderasi yang tersedia untuk baris ini.')
             ->call('openAction', $gig->id, 'suspend_gig')
+            ->assertSee('Suspend Gig')
             ->set('action', 'suspend_user')
             ->set('reason', self::REASON)
             ->call('apply')
@@ -232,7 +234,7 @@ class ModerationTest extends PostgresTestCase
             ->set('action', 'suspend_gig')
             ->call('apply')
             ->assertHasNoErrors()
-            ->assertSee('Tindakan moderasi tersimpan.');
+            ->assertSee('Tindakan moderasi berhasil disimpan.');
     }
 
     public function test_console_has_tab_totals_and_resets_its_status_filter_when_changing_section(): void
@@ -256,7 +258,8 @@ class ModerationTest extends PostgresTestCase
             ->assertSee($gig->seller->name)
             ->assertSee($gig->category->name)
             ->assertSee('Laporan terkait')
-            ->assertSee('Cabut Suspend Gig')
+            ->assertSeeHtml('value="suspended">Disuspend</option>')
+            ->assertSee('Pulihkan Gig')
             ->set('section', 'request')
             ->assertSet('status', 'all')
             ->set('status', 'hidden')
@@ -268,12 +271,14 @@ class ModerationTest extends PostgresTestCase
             ->assertViewHas('items', fn ($items) => $items->getCollection()->every(fn (Review $item) => $item->is_hidden))
             ->assertSee('Ulasan pesanan #'.$hiddenReview->order_id)
             ->assertSee('Alasan tindakan terakhir')
-            ->assertDontSee('Tinjau Kasus')
+            ->assertDontSee('Tinjau laporan ulasan')
             ->set('section', 'account')
             ->assertSet('status', 'all')
             ->set('status', 'suspended')
             ->assertViewHas('items', fn ($items) => $items->getCollection()->every(fn (User $item) => $item->is_suspended && $item->reports_count !== null))
             ->assertSee($suspendedStudent->name)
-            ->assertSee('Cabut Suspend Akun');
+            ->assertSee('Aktifkan Lagi')
+            ->set('status', 'active')
+            ->assertSeeHtml('>Suspend</button>');
     }
 }

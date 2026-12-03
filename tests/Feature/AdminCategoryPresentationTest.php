@@ -17,7 +17,7 @@ class AdminCategoryPresentationTest extends PostgresTestCase
         $this->get(route('admin.categories.index'))
             ->assertOk()
             ->assertSee('design/category-design.svg')
-            ->assertSee('Ubah Nama')
+            ->assertSeeText('Edit kategori '.$category->name)
             ->assertSee('Nonaktifkan')
             ->assertSee('Aktifkan')
             ->assertSee('Nonaktif');

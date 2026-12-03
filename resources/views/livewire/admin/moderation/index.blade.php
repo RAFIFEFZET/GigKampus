@@ -1,5 +1,5 @@
 <div class="stack">
-    <x-ui.section-header title="Moderasi" subtitle="Tinjau konten dan akun mahasiswa."/>
+    <x-ui.section-header title="Moderasi" subtitle="Tinjau Gig, permintaan jasa, ulasan, dan akun mahasiswa."/>
     <nav class="admin-moderation-tabs" aria-label="Jenis moderasi">
         @foreach (\App\Livewire\Admin\Moderation\Index::SECTIONS as $key => $label)
             <button type="button" class="admin-moderation-pill" aria-pressed="{{ $section === $key ? 'true' : 'false' }}"
@@ -9,7 +9,12 @@
         @endforeach
     </nav>
     <div wire:key="moderation-table-{{ $section }}">
-        <x-ui.table-toolbar placeholder="Cari kata kunci atau ID">
+        <x-ui.table-toolbar :placeholder="match ($section) {
+            'gig' => 'Cari judul, penjual, atau ID',
+            'request' => 'Cari judul, pembeli, atau ID',
+            'review' => 'Cari komentar, nama, atau ID',
+            'account' => 'Cari nama, NIM, email, atau ID',
+        }">
             <label>Status
                 <select wire:model.live="status">
                     @foreach ($statusOptions as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach
@@ -23,9 +28,9 @@
                     </select>
                 </label>
             @elseif ($section === 'review')
-                <label>Rating
+                <label>Nilai ulasan
                     <select wire:model.live="rating">
-                        <option value="">Semua rating</option>
+                        <option value="">Semua nilai</option>
                         @foreach (range(5, 1) as $value)<option value="{{ $value }}">{{ $value }}/5</option>@endforeach
                     </select>
                 </label>
@@ -37,7 +42,7 @@
                 </label>
             @endif
         </x-ui.table-toolbar>
-        @if ($saved)<x-ui.alert tone="success">Tindakan moderasi tersimpan.</x-ui.alert>@endif
+        @if ($saved)<x-ui.alert tone="success">Tindakan moderasi berhasil disimpan.</x-ui.alert>@endif
         @if ($targetId === null)
             @error('action')<x-ui.alert tone="warning">{{ $message }}</x-ui.alert>@enderror
         @endif
@@ -47,7 +52,7 @@
                     <th scope="col"><x-ui.sort-button field="id">ID</x-ui.sort-button></th>
                     @if ($section === 'review')
                         <th scope="col">Ulasan</th>
-                        <th scope="col"><x-ui.sort-button field="rating">Rating</x-ui.sort-button></th>
+                        <th scope="col"><x-ui.sort-button field="rating">Nilai ulasan</x-ui.sort-button></th>
                     @elseif ($section === 'account')
                         <th scope="col"><x-ui.sort-button field="name">Mahasiswa</x-ui.sort-button></th>
                         <th scope="col"><x-ui.sort-button field="is_verified">Verifikasi KTM</x-ui.sort-button></th>
@@ -64,7 +69,11 @@
             @forelse ($items as $item)
                 @include('livewire.admin.moderation.item', ['latestAction' => $reasons->get($item->id)])
             @empty
-                <tr><td colspan="7"><x-ui.empty-state title="Tidak ada hasil yang cocok"/></td></tr>
+                @php($hasCriteria = $this->activeFilterCount || trim($search) !== '')
+                <tr><td colspan="7">
+                    <x-ui.empty-state :title="$hasCriteria ? 'Tidak ada hasil yang sesuai' : 'Belum ada data untuk ditinjau'"
+                        :description="$hasCriteria ? 'Ubah kata kunci atau filter untuk mencari hasil lain.' : null"/>
+                </td></tr>
             @endforelse
         </x-ui.data-table>
     </div>

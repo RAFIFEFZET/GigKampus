@@ -23,11 +23,11 @@
             <label for="message_body" class="sr-only">Tulis pesan</label>
             <textarea class="chat-input" id="message_body" name="message_body" rows="1" maxlength="5000"
                 placeholder="Tulis pesan…"></textarea>
-            <button class="chat-send-button" type="submit" aria-label="Kirim pesan" x-bind:disabled="busy">
+            <button class="chat-send-button" type="submit" aria-label="Kirim pesan" x-bind:disabled="busy" x-bind:aria-busy="busy.toString()">
                 <img src="{{ asset('design/chat-send.svg') }}" alt="">
             </button>
         </div>
-        <div x-cloak x-show="expanded" class="mt-3 grid gap-2 rounded-xl bg-campus-background p-3">
+        <div x-cloak x-show="expanded" class="chat-attachment-panel mt-3 grid gap-2 rounded-xl bg-campus-background p-3">
             @if ($canRefund)
                 <label class="text-sm" for="chat-type">Jenis pesan</label>
                 <select id="chat-type" class="field-control" x-model="type">

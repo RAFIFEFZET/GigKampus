@@ -40,8 +40,8 @@ class AdminDashboardShellTest extends PostgresTestCase
             ->assertSee(route('admin.orders.index', ['status' => 'disputed']))
             ->assertSee(route('admin.orders.index', ['status' => 'active']))
             ->assertSee(route('admin.orders.index', ['paymentStatus' => 'verified']))
-            ->assertSeeInOrder(array_map(fn ($i) => 'dashboard.fixture_'.$i, range(8, 1)))
-            ->assertDontSee('dashboard.fixture_0')->assertDontSee('Snapshot prive');
+            ->assertSeeInOrder(array_map(fn ($number) => 'Dashboard Fixture '.$number, range(8, 1)))
+            ->assertDontSee('Dashboard Fixture 0')->assertDontSee('Snapshot prive');
     }
 
     public function test_sidebar_badges_refresh_for_the_signed_in_admin_and_retain_the_current_section(): void

@@ -24,8 +24,11 @@ class AdminNotificationsTableTest extends PostgresTestCase
             ->test(AdminNotifications::class)
             ->assertViewHas('rows', fn ($rows) => $rows->pluck('id')->all() === [$unread->id])
             ->assertDontSee('Seminar privat')->assertDontSee('private.other')
+            ->assertSee('Laporan baru')->assertSee('Pengajuan verifikasi KTM')
+            ->assertSee('Tandai semua dibaca')->assertSee('Tandai dibaca')
             ->call('markRead', $unread->id)
             ->assertSee('Tidak ada notifikasi yang sesuai')
+            ->assertSee('Ubah kata kunci atau filter untuk mencari notifikasi lain.')
             ->set('readStatus', 'read')
             ->assertSee($unread->title)->assertSee($read->title)
             ->call('markAllRead')->assertDispatched('gigkampus:counts');

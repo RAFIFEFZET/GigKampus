@@ -1,0 +1,80 @@
+/* A pending request keeps its previous results readable and the footer in place. */
+.admin-data-panel { position: relative; }
+.admin-table-pending {
+    position: absolute;
+    inset: .4rem .5rem auto auto;
+    z-index: 2;
+    padding: .3rem .65rem;
+    border: 1px solid var(--admin-line);
+    border-radius: .45rem;
+    background: white;
+    color: var(--admin-navy);
+    font-size: .8rem;
+    font-weight: 600;
+    pointer-events: none;
+}
+
+.chat-send-button:disabled { cursor: wait; opacity: .65; }
+.admin-scrim { display: none; }
+@media (width < 64rem) {
+    .admin-scrim.is-open { display: block; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .admin-stat, .admin-nav a, .admin-queue a, .admin-table-footer button,
+    .chat-icon-button, .chat-send-button {
+        transition: background-color var(--motion-feedback), border-color var(--motion-feedback),
+            opacity var(--motion-feedback);
+    }
+    .admin-stat-arrow, .admin-queue a > svg, .chat-icon-button img {
+        transition: transform var(--motion-settle) var(--motion-ease);
+    }
+    @media (hover: hover) {
+        .admin-stat:hover .admin-stat-arrow, .admin-queue a:hover > svg {
+            transform: translateX(2px);
+        }
+    }
+    .chat-icon-button[aria-expanded="true"] { background-color: var(--color-campus-sky); }
+    .chat-attachment-panel, .account-menu[open] .account-menu-panel {
+        animation: operate-disclose var(--motion-settle) var(--motion-ease);
+    }
+    @keyframes operate-disclose {
+        from { opacity: .7; transform: translateY(-4px); }
+    }
+
+    .dialog:not(.catalog-filter-sheet) {
+        opacity: .7;
+        translate: 0 6px;
+        transition: opacity var(--motion-feedback), translate var(--motion-feedback) ease-in,
+            overlay var(--motion-feedback) allow-discrete, display var(--motion-feedback) allow-discrete;
+    }
+    .dialog:not(.catalog-filter-sheet)[open] {
+        opacity: 1;
+        translate: 0;
+        transition-duration: var(--motion-settle);
+        transition-timing-function: var(--motion-ease);
+    }
+    @starting-style {
+        .dialog:not(.catalog-filter-sheet)[open] { opacity: .7; translate: 0 6px; }
+    }
+
+    @media (width < 64rem) {
+        .admin-rail {
+            transform: translateX(-100%);
+            transition: transform 150ms ease-in, display 150ms allow-discrete;
+        }
+        .admin-rail.is-open {
+            transform: translateX(0);
+            transition: transform 240ms var(--motion-ease), display 240ms allow-discrete;
+        }
+        .admin-scrim {
+            opacity: 0;
+            transition: opacity 150ms ease-out, display 150ms allow-discrete;
+        }
+        .admin-scrim.is-open { opacity: 1; }
+        @starting-style {
+            .admin-rail.is-open { transform: translateX(-100%); }
+            .admin-scrim.is-open { opacity: 0; }
+        }
+    }
+}

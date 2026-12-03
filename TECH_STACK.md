@@ -1,6 +1,6 @@
 # GigKampus — Technology Stack
 
-Arsitektur dan pilihan teknologi disetujui pada 18 November 2026. Bootstrap Fase 1 dibangun dan diuji pada 19 November 2026. Rilis sasaran adalah demo lokal, siap maksimal 22 November malam. Dokumen ini mendukung [PRD.md](PRD.md) dan [ERD_ARCHITECTURE.md](ERD_ARCHITECTURE.md).
+Arsitektur dan pilihan teknologi disetujui pada 18 November 2026. Bootstrap Fase 1 dibangun dan diuji pada 19 November 2026. Catatan runtime dan cakupan pengujian diperbarui pada 30 November 2026 untuk demo lokal. Dokumen pendampingnya adalah [PRD.md](PRD.md) dan [ERD_ARCHITECTURE.md](ERD_ARCHITECTURE.md).
 
 ## 1. Technology Overview
 
@@ -59,12 +59,12 @@ Pembagian tanggung jawab:
 5. **Model/domain methods:** state guard lokal, misalnya larangan mulai kerja sebelum verified.
 6. **Eloquent/query scopes:** akses data dan filter yang dapat digunakan ulang.
 
-Modul: Identity & KTM, Catalog, Requests & Offers, Orders & Payments, Chat, Moderation, Notifications. Repository tambahan hanya dibuat jika mengurangi duplikasi nyata; tidak menjadi lapisan wajib yang menyalin seluruh Eloquent.
+Modul aplikasi mencakup Identity & KTM, Catalog, Requests & Offers, Orders & Payments, Chat, Moderation, Notifications, dan Panel Admin. Komponen Blade/Livewire Panel Admin menggunakan `Dashboard`, `OrderQuery`, dan `AuditQuery` untuk ringkasan dan penelusuran data.
 
 ## 5. Database Technologies
 
 PostgreSQL dipakai sesuai kebutuhan SBD dan aturan relasional:
-- 21 tabel bisnis; primary key BIGSERIAL, foreign key BIGINT.
+- 21 tabel bisnis dengan 254 kolom dan 56 FK, termasuk tiga FK komposit. Primary key fisik bernama `id` dan memakai BIGSERIAL. Alias PK pada ERD mengikuti format `<entity>_id`. Kolom referensi ID memakai BIGINT.
 - NUMERIC(12,0) untuk uang; nilai Rupiah tidak melewati float.
 - TIMESTAMPTZ untuk timestamp, DATE untuk tanggal tenggat sumber custom.
 - VARCHAR + CHECK untuk status tetap.
@@ -134,6 +134,7 @@ Hash memakai **Argon2id**, didukung Laravel; runtime harus mendukung algoritme t
 - Pisahkan canCreateNewTransaction dari canAccessExistingOrder; suspend tidak menghapus kewajiban lama.
 - Gate publikasi/offer membutuhkan verified, akun tidak disuspend, serta metode lengkap.
 - Semua akses berkas privat diperiksa berdasarkan relasi dan konteks kasus, bukan kemampuan menebak path.
+- `GET /admin/pesanan` dan `GET /admin/audit-log` menggunakan `auth:admin,web` dan Gate `inspect-admin-records`. Komponen Livewire memeriksa guard `admin`. Daftar memakai pencarian, filter, pengurutan, dan paginasi server. `AuditQuery` memilih metadata untuk Activity Log dan memakai `ActivityLabels` untuk pencarian label. Alasan kasus milik Admin lain dikecualikan dari pencarian dan tampilan.
 - Admin tidak menjadi peserta chat; ia membaca lewat kasus pending yang diklaimnya.
 - Klarifikasi/bukti privat terbatas kepada penerima dan Admin penangan; verdict/reason tersedia bagi pihak terkait.
 - ID channel mahasiswa/Admin dibedakan prefix dan guard, tidak hanya integer ID yang mungkin sama.
@@ -149,6 +150,7 @@ Aplikasi first-party menggunakan Livewire actions dan HTTP endpoint internal sep
 | Checkout/offer acceptance | Service transaksi, version token, idempotency key |
 | Proof/delivery/revision/cancellation | Service state machine; row lock order/payment |
 | Reports/clarification/decision | Policy penangan, transaksi, audit |
+| Penelusuran pesanan dan audit Admin | `OrderQuery` dan `AuditQuery` menyajikan data baca-saja. Detail transaksi dan bukti tetap mengikuti izin kasus. |
 | Private downloads | Handler terotorisasi, bukan URL storage publik |
 | Broadcast authentication | Guard/channel policy di server |
 | OCR | Proses lokal Tesseract; argumen tervalidasi; tanpa OCR API eksternal |
@@ -188,10 +190,13 @@ Fase 1 dibangun dengan Docker Desktop di Windows menggunakan Linux containers. R
 
 ## 12. Testing Tools
 
+Baseline pengujian 30 November 2026 mencatat **232 tes PHPUnit dan 2.347 assertion lulus** pada PHP 8.5.12 dan PostgreSQL 18.7. Suite baseline dijalankan setelah migrasi dan seeder pada database PostgreSQL uji yang terisolasi. Perintah verifikasi rutin tersedia di [README.md](README.md#verifikasi-pada-database-uji).
+
 | Lapisan | Pengujian bermakna |
 |---|---|
 | PHPUnit domain | Transisi status, kuota, peran, finalitas, batas nominal, pembatalan/refund |
 | PHPUnit + PostgreSQL nyata | CHECK, FK komposit, partial unique, immutable triggers, cross-email uniqueness, rollback |
+| PHPUnit Panel Admin | Dashboard, filter/pencarian pesanan dan audit, penjagaan sesi Admin, perlindungan bukti dan alasan kasus milik Admin lain |
 | Uji dua koneksi | Dua penerimaan offer, checkout retry, revisi/kasus ganda, email lintas tabel, respons cancellation lama |
 | Playwright | Dua jalur utama, login dua jenis akun, form errors, private downloads, chat/realtime, viewport |
 | Fixture OCR | Foto jelas/ambigu/buram, normalisasi, queue retry/failure, approval/rejection tanpa edit NIM |
@@ -238,7 +243,7 @@ VPS adalah opsi sesudah inti stabil; provider, biaya, kapasitas, domain, dan pro
 
 ## 14. Technology Versions
 
-Versi aktual Fase 1 diverifikasi pada 19 November 2026 dari lockfile, container, dan browser. Seluruh versi mayor baseline berhasil dibangun.
+Versi baseline Fase 1 dicatat pada 19 November 2026. Audit 30 November 2026 memeriksa kembali lockfile Composer/npm serta versi PHP, Node, Composer, npm, Tesseract, Docker, dan Nginx pada lingkungan lokal.
 
 | Teknologi | Versi aktual | Acuan |
 |---|---|---|

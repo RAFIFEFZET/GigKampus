@@ -23,15 +23,16 @@ final class AdminReportTableTest extends PostgresTestCase
             ->set('type', $report->report_type->value)
             ->set('category', $report->category->value)
             ->set('search', '#'.$report->id)
-            ->assertSee('Klarifikasi lewat 24 jam')
+            ->assertSee('Pending')
+            ->assertSee('Tenggat klarifikasi terlewat')
             ->assertSee(route('admin.reports.show', $report))
             ->set('handler', 'unassigned')
-            ->assertDontSee('Klarifikasi lewat 24 jam');
+            ->assertDontSee('Tenggat klarifikasi terlewat');
 
         $otherAdmin = Admin::forceCreate($this->copyRow($this->row('admins'), ['email' => 'report-table@example.test']));
         $this->actingAs($otherAdmin, 'admin');
         Livewire::test(Queue::class)->set('search', '#'.$report->id)
-            ->assertSee('Ditangani Admin lain')
-            ->assertDontSee('Klarifikasi lewat 24 jam');
+            ->assertSee('Ditangani admin lain')
+            ->assertDontSee('Tenggat klarifikasi terlewat');
     }
 }

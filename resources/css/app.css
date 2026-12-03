@@ -9,6 +9,9 @@
 @import './admin-categories.css';
 @import './admin-panel.css';
 @import './admin-shell.css';
+@import './motion.css';
+@import './public-motion.css';
+@import './operate-motion.css';
 
 @source '../views';
 @source '../../app/Livewire';

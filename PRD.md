@@ -1,6 +1,6 @@
 # GigKampus — Product Requirements Document
 
-Status: disetujui untuk dokumentasi pada 18 November 2026. Target demo siap: **22 November 2026 malam**; presentasi: **25 November 2026**. Bahasa produk: Indonesia; mata uang: Rupiah bulat; zona tampilan: WIB.
+Baseline produk disetujui pada 18 November 2026, dengan target demo 22 November 2026 malam dan presentasi 25 November 2026. Catatan implementasi diperbarui pada 30 November 2026. Bahasa produk Indonesia, mata uang Rupiah bulat, dan zona tampilan WIB.
 
 Dokumen ini menjadi acuan produk bersama [TECH_STACK.md](TECH_STACK.md) dan [ERD_ARCHITECTURE.md](ERD_ARCHITECTURE.md). Sumber awal: [Master Project Brief v4](docs/GigKampusMasterProjectBriefv4.pdf) dan [Figma Design Final](https://www.figma.com/design/AjhxCDraHEolOB1CCGg6Qp/GigKampus?node-id=229-759). Keputusan discovery yang telah disetujui menggantikan bagian brief yang berubah; inventaris perubahan dicatat pada ERD_ARCHITECTURE.
 
@@ -52,6 +52,7 @@ Persona ini merangkum kebutuhan discovery; tidak menambahkan klaim demografi ata
 | Publikasi Gig/chat pra-pesan baru | Tidak | Tidak | Boleh; kedua peserta chat verified | Tidak | Tidak menjadi peserta chat mahasiswa |
 | Menyelesaikan transaksi lama/refund | Tidak | Tidak memiliki transaksi yang memenuhi syarat | Pihak terkait | Tetap boleh; batas disputed/final tetap berlaku | Melalui kasus berwenang |
 | Memeriksa bukti privat/chat | Tidak | Data sendiri yang diizinkan | Pihak terkait | Transaksi/kasus terkait | Hanya akses berwenang; chat melalui kasus pending yang ditangani |
+| Meninjau metadata lintas pesanan dan audit | Tidak | Tidak | Tidak | Tidak | Daftar baca-saja di Panel Admin. Bukti privat tetap mengikuti izin kasus. |
 | Menindak konten/akun | Tidak | Tidak | Melaporkan jika memenuhi syarat | Hak terkait transaksi/kasus lama tetap tersedia | Boleh dengan alasan dan audit |
 
 Buyer dan Seller adalah konteks akun yang sama. Pengguna tidak boleh membeli Gig atau menawar permintaannya sendiri. Seller harus memiliki minimal satu tujuan pembayaran lengkap sebelum publikasi Gig/pengajuan penawaran.
@@ -65,7 +66,7 @@ Buyer dan Seller adalah konteks akun yang sama. Pengguna tidak boleh membeli Gig
 | Must Have | Pembayaran simulasi, bukti berulang, hasil kerja, revisi, pembatalan bersama, refund penuh |
 | Must Have | Chat, ulasan, notifikasi aplikasi, komplain pesanan, klarifikasi, keputusan Admin |
 | Must Have | Laporan Gig/Permintaan Jasa, suspend/pencabutan, riwayat/audit, seeder demo |
-| Should Have — pertama setelah inti stabil | Laporan ulasan dan percakapan, termasuk chat pra-pesan; penyembunyian ulasan |
+| Should Have — sudah tersedia | Laporan ulasan dan percakapan, termasuk chat pra-pesan, serta penyembunyian ulasan |
 | Should Have — hold | Lupa password mandiri; diputuskan implementasinya setelah menilai sisa waktu |
 | Could Have | Publikasi VPS setelah lingkungan dan alur inti stabil; provider/budget belum dipilih |
 | Out of Scope demo | Email/WhatsApp otomatis, verifikasi kepemilikan email, payment gateway/escrow, refund sebagian, add-on biaya, lelang |
@@ -90,7 +91,7 @@ Jasa digital dan luring sama-sama didukung. Waktu/tempat koordinasi melalui chat
 | FR-11 | Must / Buyer | Checkout Gig dengan brief atau terima offer → order, snapshot, satu pembayaran utama, satu ruang chat; idempotent |
 | FR-12 | Must / Buyer, Seller | Unggah bukti → awaiting_validation; validasi atau penolakan beralasan; riwayat setiap percobaan dipertahankan |
 | FR-13 | Must / pihak order | Hasil pertama/perbaikan berkas atau tautan; Buyer mengajukan revisi sesuai kuota/brief atau menyelesaikan |
-| FR-14 | Must / pihak order | Pembatalan sesuai tahap, pengajuan/respons 24 jam, refund penuh manual dan konfirmasi |
+| FR-14 | Must / pihak order | Pembatalan sesuai tahap, indikator respons lewat 24 jam, refund penuh manual dan konfirmasi |
 | FR-15 | Must / peserta | Chat pra-pesan/per order, lampiran, bukti refund, tanda belum dibaca; isi append-only |
 | FR-16 | Must / Buyer | Satu rating 1–5 dan komentar opsional setelah completed; dikunci setelah submit |
 | FR-17 | Must / sistem | Pemberitahuan kejadian yang berhasil, badge belum dibaca, realtime; tidak memakai SMTP/WhatsApp |
@@ -100,6 +101,8 @@ Jasa digital dan luring sama-sama didukung. Waktu/tempat koordinasi melalui chat
 | FR-21 | Must / pengembang | Seeder fiktif lengkap menyiapkan akun, referensi, kedua jalur, kondisi normal/gagal/sengketa |
 | FR-22 | Should / mahasiswa, Admin | Laporkan ulasan/chat tanpa membuka order final; Admin hanya membaca percakapan kasusnya; hide ulasan melanggar |
 | FR-23 | Should hold / pemilik | Pemulihan password mandiri belum menjadi syarat demo dan mekanismenya belum dipilih |
+
+Panel Admin saat ini mencakup dashboard, KTM, kategori, laporan, moderasi, notifikasi, dan dua halaman penelusuran baca-saja. `/admin/pesanan` menampilkan status pesanan, pembayaran, dan refund. **Activity Log** di `/admin/audit-log` menampilkan waktu, aktor, aktivitas, target, serta alasan dan tautan laporan sesuai hak akses kasus. Detail order, bukti privat, dan chat diperiksa sesuai konteks penanganan. [Rincian arsitektur](ERD_ARCHITECTURE.md#14-api-architecture)
 
 ## 8. Non-Functional Requirements
 
@@ -170,7 +173,7 @@ Jasa digital dan luring sama-sama didukung. Waktu/tempat koordinasi melalui chat
 | AC-26 | Pesan immutable, read_at hanya penerima; token pengiriman ulang tidak membuat pesan ganda |
 | AC-27 | Kategori nonaktif tidak menghentikan transaksi lama; close request menolak offer pending; ordered tidak dibuka kembali setelah cancel |
 | AC-28 | Seed memuat semua fixture normal/gagal dan kondisi klarifikasi >24 jam; seluruh constraint/relasi tetap valid |
-| AC-S1 | Jika Should pelaporan dikerjakan: report review/chat mematuhi izin, limit aktif, dan tidak membuka order final; hide menjaga isi asli |
+| AC-S1 | Laporan ulasan/chat mematuhi izin dan batas laporan aktif. Laporan tidak membuka kembali order final, dan penyembunyian ulasan menjaga isi asli. |
 
 ## 11. User Flows
 
@@ -240,7 +243,7 @@ flowchart TD
     B -- Tidak --> C["Buyer atau Seller boleh cancel tanpa refund"]
     B -- Ya --> D["Hanya Buyer boleh cancel; atau unggah ulang/komplain"]
     A -- awaiting_validation --> E["Tidak boleh cancel; validasi atau tolak bukti dahulu"]
-    A -- Tahap paid --> F["Ajukan pembatalan beralasan; respons 24 jam"]
+    A -- Tahap paid --> F["Ajukan pembatalan beralasan, dengan indikator jika respons lewat 24 jam"]
     F --> G{"Respons"}
     G -- Setuju --> H["cancelled; refund pending"]
     G -- Ditolak atau tidak merespons --> I["Dapat komplain ke Admin"]
@@ -301,7 +304,7 @@ flowchart TD
 ### Pembatalan, finalitas, sengketa
 
 - BR-19: awaiting_payment tanpa rejected: kedua pihak boleh cancel tanpa refund; setelah rejected hanya Buyer. awaiting_validation tidak dapat cancel.
-- BR-20: in_progress/delivered/revision: cancel harus pengajuan beralasan dan persetujuan lawan; satu pending, dapat withdraw, tenggat respons 24 jam.
+- BR-20: Pada in_progress/delivered/revision, pembatalan memerlukan pengajuan beralasan dan persetujuan lawan. Maksimal satu pengajuan pending yang dapat ditarik. Banner menandai respons yang lewat 24 jam dan para pihak masih dapat merespons sesuai tahap transaksi.
 - BR-21: Pending cancellation tidak membekukan transaksi. Completed/putusan akhir yang menutup transaksi membuat pengajuan pending voided.
 - BR-22: Pembatalan verified langsung cancelled/refund pending. Refund selalu 100%; pending tidak pernah terbentuk dari pembayaran belum verified.
 - BR-23: Completed final. Cancelled final jika refund none/confirmed; hanya refund pending dapat dikomplainkan.
@@ -371,10 +374,9 @@ Batas MB operasional menggunakan 1 MB = 1.048.576 byte; pesan UI tetap memakai l
 - Jadwal luring dan durasi revisi disepakati chat; tidak ada kalender slot atau deadline revisi baru.
 - Tidak ada auto-cancel, auto-complete, auto-refund, atau keputusan otomatis setelah tenggat.
 - Seeder menggunakan identitas/berkas fiktif berlabel DEMO; QRIS contoh bukan tujuan pembayaran nyata.
-- Docker engine, build paket, hasil performa, akurasi OCR, dan seluruh acceptance test harus diuji pada implementasi; persetujuan rancangan tidak berarti hasil tersebut telah lulus.
-- Nomor patch yang belum diverifikasi tetap TBD. Provider/budget VPS dan mekanisme lupa password belum dipilih karena bukan penghambat demo lokal.
+- Target performa, hasil OCR pada foto lapangan, dan skenario acceptance browser dinilai berdasarkan pengukuran masing-masing. Cakupan pengujian otomatis dicatat di [TECH_STACK.md](TECH_STACK.md#12-testing-tools).
+- Provider/budget VPS dan mekanisme lupa password masih terbuka untuk pengembangan berikutnya.
 - Tidak ada purge otomatis bukti pada demo. Kebijakan produksi mengenai retensi, anonimisasi, skala, dan pemulihan bencana merupakan pengembangan berikutnya.
-- Should Have pelaporan diusahakan pertama setelah alur inti stabil; status ini tidak diubah menjadi janji semua fitur pasti selesai sebelum pengujian.
 
 ## 15. Success Metrics
 
@@ -388,6 +390,6 @@ Batas MB operasional menggunakan 1 MB = 1.048.576 byte; pesan UI tetap memakai l
 | OCR | Fixture jelas berhasil diekstrak/diperiksa; fixture tidak terbaca memberikan jalur ulang; target waktu NFR-02 |
 | Realtime | Dua peserta menerima chat/notifikasi sesuai izin; read receipt dan arsip berfungsi |
 | Pemulihan demo | Seeder menghasilkan data konsisten; backup database dan file tersedia |
-| UI/performa | Viewport dan target NFR diuji; hasil aktual dilaporkan terpisah saat implementasi |
-| Integritas dokumentasi | Semua fitur persisten dipetakan ke skema; tidak ada FK ke entitas yang tidak ada; diagram Mermaid tervalidasi |
+| UI/performa | Hasil uji viewport dan pengukuran target NFR dicatat berdasarkan lingkungan uji. |
+| Integritas dokumentasi | Skema persisten, 56 FK, dan kardinalitasnya dapat ditelusuri dari migrasi ke dokumen arsitektur, Mermaid, dan diagram diagrams.net. |
 

@@ -56,21 +56,27 @@ final class AdminReportController extends Controller
     {
         $reports->claim($request->user('admin'), $report);
 
-        return to_route('admin.reports.show', $report)->with('status', 'Kasus berhasil diambil.');
+        return to_route('admin.reports.show', $report)->with('status', 'Anda sekarang menjadi PIC kasus ini.');
     }
 
     public function clarify(Request $request, Report $report, ClarificationService $service): RedirectResponse
     {
-        $input = $request->validate(['recipient_user_id' => ['required', 'integer', 'min:1'], 'question' => ['required', 'string']]);
+        $input = $request->validate(['recipient_user_id' => ['required', 'integer', 'min:1'], 'question' => ['required', 'string']], [
+            'recipient_user_id.required' => 'Pilih penerima klarifikasi.',
+            'recipient_user_id.integer' => 'Pilih penerima klarifikasi dari daftar.',
+            'recipient_user_id.min' => 'Pilih penerima klarifikasi dari daftar.',
+            'question.required' => 'Tulis pertanyaan klarifikasi.',
+            'question.string' => 'Masukkan pertanyaan dalam bentuk teks.',
+        ]);
         $service->request($request->user('admin'), $report, (int) $input['recipient_user_id'], $input['question']);
 
-        return to_route('admin.reports.show', $report)->with('status', 'Permintaan klarifikasi telah dikirim.');
+        return to_route('admin.reports.show', $report)->with('status', 'Permintaan klarifikasi dikirim.');
     }
 
     public function decide(Request $request, Report $report, MediationDecisionService $service): RedirectResponse
     {
         $service->decide($request->user('admin'), $report, $request->all());
 
-        return to_route('admin.reports.show', $report)->with('status', 'Putusan akhir telah disimpan.');
+        return to_route('admin.reports.show', $report)->with('status', 'Putusan akhir disimpan.');
     }
 }

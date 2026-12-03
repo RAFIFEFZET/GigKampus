@@ -1,7 +1,7 @@
 @extends('layouts.admin')
-@section('title', 'Antrean Laporan')
+@section('title', 'Laporan & Mediasi')
 
 @section('content')
-    <x-ui.section-header title="Antrean Laporan" subtitle="Tinjau laporan yang masuk, kasus yang Anda tangani, dan riwayat putusan."/>
+    <x-ui.section-header title="Laporan & Mediasi" subtitle="Tinjau laporan masuk, tangani kasus, dan lihat riwayat putusan."/>
     <livewire:admin.reports.queue/>
 @endsection

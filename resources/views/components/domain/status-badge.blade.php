@@ -1,4 +1,4 @@
-@props(['status'])
+@props(['status', 'admin' => false])
 
 @php
     $value = $status instanceof \BackedEnum ? $status->value : $status;
@@ -30,6 +30,17 @@
         'voided' => ['Ditutup otomatis', 'neutral'],
         default => [str($value)->replace('_', ' ')->ucfirst(), 'neutral'],
     };
+    if ($admin) {
+        $label = match ($value) {
+            'processing' => 'Proses OCR',
+            'pending_review' => 'Menunggu review',
+            'pending' => 'Pending',
+            'completed' => 'Completed',
+            'disputed' => 'Disputed',
+            'verified' => 'Verified',
+            default => $label,
+        };
+    }
 @endphp
 
 <x-ui.badge :$tone {{ $attributes }}>{{ $label }}</x-ui.badge>

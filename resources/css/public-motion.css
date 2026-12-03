@@ -1,0 +1,65 @@
+/* Keep the sheet's native modal, focus and Escape behavior throughout. */
+.catalog-filter-sheet {
+    --sheet-time: 140ms;
+    transition: translate var(--sheet-time) ease-in, display var(--sheet-time) allow-discrete,
+        overlay var(--sheet-time) allow-discrete;
+}
+
+.catalog-filter-sheet[open] {
+    --sheet-time: 240ms;
+    transition-timing-function: var(--motion-ease);
+}
+
+.catalog-filter-sheet::backdrop {
+    transition: background-color 140ms ease-out, display 140ms allow-discrete, overlay 140ms allow-discrete;
+}
+
+.catalog-filter-sheet:not([open])::backdrop { background-color: transparent; }
+
+@starting-style {
+    .catalog-filter-sheet[open]::backdrop { background-color: transparent; }
+}
+
+.request-card:focus-within,
+.gig-card:focus-visible { border-color: var(--color-campus-link); }
+
+@media (hover: hover) and (pointer: fine) {
+    .gig-card:hover,
+    .request-card:has(a:hover) { border-color: var(--color-campus-link); }
+    .gig-card:hover h3 { color: var(--color-campus-link); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .home-sticker {
+        transform-origin: 75% 60%;
+        animation: campus-stamp 420ms var(--motion-ease) 90ms backwards;
+    }
+
+    .home-sticker-rating {
+        transform-origin: 25% 50%;
+        animation-delay: 160ms;
+    }
+
+    @keyframes campus-stamp {
+        from { transform: translateY(-6px) rotate(-3deg) scale(1.09); opacity: .72; }
+        to { transform: none; opacity: 1; }
+    }
+
+    .catalog-filter-sheet:not([open]) { translate: 0 14%; }
+    @starting-style {
+        .catalog-filter-sheet[open] { translate: 0 14%; }
+    }
+
+    .request-card,
+    .gig-card { transition: border-color var(--motion-feedback) ease-out; }
+
+    @media (hover: hover) and (pointer: fine) {
+        .gig-cover > img { transition: scale var(--motion-settle) var(--motion-ease); }
+        .gig-card:hover .gig-cover > img:not(.gig-fallback) { scale: 1.035; }
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .catalog-filter-sheet,
+    .catalog-filter-sheet::backdrop { transition: none; }
+}

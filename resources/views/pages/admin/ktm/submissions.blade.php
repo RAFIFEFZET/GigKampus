@@ -1,5 +1,5 @@
 @if ($submissions->isEmpty())
-    <x-ui.empty-state title="Belum ada pengajuan pada daftar ini"/>
+    <x-ui.empty-state title="Belum ada pengajuan KTM"/>
 @else
     <ul class="divide-y divide-campus-border">
         @foreach ($submissions as $submission)
@@ -9,8 +9,8 @@
                     <p class="text-sm text-campus-muted">{{ $submission->submitted_at->timezone('Asia/Jakarta')->translatedFormat('j M Y, H:i') }} WIB</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-3">
-                    <x-domain.status-badge :status="$submission->status"/>
-                    <x-ui.button :href="route('admin.ktm.show', $submission)" variant="outline">Lihat Detail</x-ui.button>
+                    <x-domain.status-badge :status="$submission->status" admin/>
+                    <x-ui.button :href="route('admin.ktm.show', $submission)" variant="outline">Detail</x-ui.button>
                 </div>
             </li>
         @endforeach

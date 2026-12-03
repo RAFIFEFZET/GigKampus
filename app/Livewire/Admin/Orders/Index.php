@@ -14,6 +14,11 @@ final class Index extends Component
 {
     use InteractsWithAdminTable;
 
+    private const STATUS_LABEL_OVERRIDES = [
+        'completed' => 'Completed',
+        'disputed' => 'Disputed',
+    ];
+
     #[Url]
     public string $status = '';
 
@@ -51,10 +56,16 @@ final class Index extends Component
         return view('livewire.admin.orders.index', [
             'rows' => $this->tablePage($query),
             'methodOptions' => ['bank_transfer' => 'Transfer bank', 'qris' => 'QRIS'],
-            'statusOptions' => ['active' => 'Semua pesanan aktif'] + collect(OrderStatus::cases())->mapWithKeys(fn ($status) => [$status->value => $status->label()])->all(),
+            'statusOptions' => ['active' => 'Order aktif'] + collect(OrderStatus::cases())
+                ->mapWithKeys(fn (OrderStatus $status) => [$status->value => self::STATUS_LABEL_OVERRIDES[$status->value] ?? $status->label()])
+                ->all(),
             'typeOptions' => ['direct_gig' => 'Gig langsung', 'custom_request' => 'Permintaan jasa'],
-            'paymentOptions' => ['pending' => 'Menunggu', 'verified' => 'Tervalidasi', 'rejected' => 'Ditolak'],
-            'refundOptions' => ['none' => 'Tanpa refund', 'pending' => 'Refund menunggu', 'confirmed' => 'Refund dikonfirmasi'],
+            'paymentOptions' => ['pending' => 'Pending', 'verified' => 'Verified', 'rejected' => 'Ditolak'],
+            'refundOptions' => [
+                'none' => 'Tanpa pengembalian dana',
+                'pending' => 'Menunggu pengembalian dana',
+                'confirmed' => 'Pengembalian dana dikonfirmasi',
+            ],
         ]);
     }
 }

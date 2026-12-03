@@ -5,6 +5,7 @@ namespace App\Livewire\Admin\Audit;
 use App\Livewire\Admin\Concerns\InteractsWithAdminTable;
 use App\Models\Admin;
 use App\Models\AuditLog;
+use App\Services\Admin\ActivityLabels;
 use App\Services\Admin\AuditQuery;
 use Illuminate\View\View;
 use Livewire\Attributes\Url;
@@ -55,10 +56,9 @@ final class Index extends Component
         return view('livewire.admin.audit.index', [
             'rows' => $rows,
             'admin' => $admin,
-            'changes' => $rows->getCollection()->mapWithKeys(fn ($row) => [$row->id => $audit->changes($row)]),
             'actorOptions' => ['user' => 'Mahasiswa', 'admin' => 'Admin', 'system' => 'Sistem'],
-            'actions' => AuditLog::query()->distinct()->orderBy('action')->pluck('action', 'action')->all(),
-            'entities' => AuditLog::query()->distinct()->orderBy('entity_type')->pluck('entity_type', 'entity_type')->all(),
+            'actions' => AuditLog::query()->distinct()->pluck('action', 'action')->map(ActivityLabels::action(...))->sort()->all(),
+            'entities' => AuditLog::query()->distinct()->pluck('entity_type', 'entity_type')->map(ActivityLabels::target(...))->sort()->all(),
         ]);
     }
 }

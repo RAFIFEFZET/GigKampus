@@ -20,10 +20,10 @@ class AdminKtmQueuePreviewTest extends PostgresTestCase
 
         Livewire::withQueryParams(['dateFrom' => $wibDay->toDateString(), 'dateTo' => $wibDay->toDateString()])
             ->test(Queue::class)
-            ->assertSee('Pratinjau KTM')->assertSeeHtml('src="'.$photo.'"')
+            ->assertSeeHtml('Preview KTM<span class="sr-only">')->assertSeeHtml('src="'.$photo.'"')
             ->assertDontSee($pending->file_path)
             ->set('dateTo', $wibDay->subDay()->toDateString())
-            ->assertDontSeeHtml('src="'.$photo.'"')->assertSee('Belum ada pengajuan pada daftar ini')
+            ->assertDontSeeHtml('src="'.$photo.'"')->assertSee('Tidak ada pengajuan KTM yang cocok')
             ->call('resetFilters')->assertSet('dateFrom', '')->assertSet('dateTo', '');
     }
 }

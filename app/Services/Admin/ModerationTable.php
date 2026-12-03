@@ -16,10 +16,10 @@ use Illuminate\Support\Collection;
 final class ModerationTable
 {
     public const STATUS_FILTERS = [
-        'gig' => ['all' => 'Semua', 'active' => 'Aktif', 'inactive' => 'Nonaktif', 'suspended' => 'Disuspend'],
-        'request' => ['all' => 'Semua', 'open' => 'Terbuka', 'ordered' => 'Dipesan', 'closed' => 'Ditutup', 'hidden' => 'Disembunyikan'],
-        'review' => ['all' => 'Semua', 'visible' => 'Tayang', 'hidden' => 'Disembunyikan'],
-        'account' => ['all' => 'Semua', 'active' => 'Aktif', 'suspended' => 'Disuspend'],
+        'gig' => ['all' => 'Semua status', 'active' => 'Aktif', 'inactive' => 'Nonaktif', 'suspended' => 'Disuspend'],
+        'request' => ['all' => 'Semua status', 'open' => 'Terbuka', 'ordered' => 'Dipesan', 'closed' => 'Ditutup', 'hidden' => 'Disembunyikan'],
+        'review' => ['all' => 'Semua status', 'visible' => 'Tayang', 'hidden' => 'Disembunyikan'],
+        'account' => ['all' => 'Semua status', 'active' => 'Aktif', 'suspended' => 'Disuspend'],
     ];
 
     public static function items(string $section): Builder
