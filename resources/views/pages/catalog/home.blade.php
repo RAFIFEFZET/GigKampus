@@ -4,7 +4,7 @@
     <section class="home-hero">
         <div class="home-intro">
             <span class="hero-eyebrow">Marketplace Jasa Mahasiswa IPB</span>
-            <h1>Tugas &amp; proyek kampus, beres.</h1>
+            <h1>Ruang freelance mahasiswa IPB.</h1>
             <p class="hidden sm:block">Temukan talenta mahasiswa terverifikasi dengan harga tetap atau posting kebutuhan khusus sesuai anggaranmu.</p>
             <p class="sm:hidden">Talenta terverifikasi. Harga bersahabat.</p>
             <div class="hero-actions">
